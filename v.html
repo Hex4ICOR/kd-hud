@@ -163,13 +163,13 @@
       for (let m = toMin(d.start); m + v.session_min <= toMin(d.end); m += v.slot_min) {
         if (isToday && m + v.session_min < nowMin) continue;
         const t = hm(m), b = document.createElement('button'), isMine = mine && mine.day === d.day && mine.time === t;
-        b.innerHTML = `${t}<small>${isMine ? 'yours' : taken.has(t) ? 'taken' : 'free'}</small>`;
+        b.innerHTML = `${t}<small>${isMine ? 'yours' : taken.has(t) ? 'taken' : 'open'}</small>`;
         if (isMine) { b.className = 'mine'; b.disabled = true; } else if (taken.has(t)) b.disabled = true; else b.onclick = () => { picked = t; asking = true; $('ask-msg').textContent = ''; render(); setTimeout(() => $('ini').focus(), 50); };
         cells.push(b);
       }
       $('slots').replaceChildren(...cells);
       const free = cells.filter(b => !b.disabled).length;
-      $('book-note').textContent = !cells.length ? 'No times left today.' : free ? `${free} free. Tap a time to put your initials on it.` : 'Every time is taken. Gaps do open up, so check back, or ask at the chair.';
+      $('book-note').textContent = !cells.length ? 'No times left today.' : free ? `${free} open. Tap a time to put your initials on it.` : 'Every time is taken. Gaps do open up, so check back, or ask at the chair.';
     }
     if (asking) $('ask-h').textContent = `${picked}${isToday ? ' today' : ' on ' + niceDay(d.day)}`;
     $('yours').hidden = true; $('booked').hidden = !mine;
