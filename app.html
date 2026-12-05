@@ -225,7 +225,7 @@
 <!-- wellbeing form, framed from the Mac -->
 <div class="layer" id="form-view">
   <div id="form-bar"><span id="form-msg">Wellbeing screen</span><button class="hold" id="form-hold">Kenn: press and hold to return</button></div>
-  <div id="form-slot"><div id="form-fail"><p class="k-sub">Can't reach the form on the Mac. Check Wi-Fi and Tailscale, or use a paper form and mark it screened.</p>
+    <div id="form-slot"><div id="form-fail"><p class="k-sub">Can't reach the form on the Mac. For a new venue, open Set-up and connect its form. Check Tailscale and the secure vault, or use a paper form and mark it screened.</p>
     <div class="actions"><button class="b-primary" id="fail-retry">Try again</button><button class="b-ghost" id="fail-back">Carry on without it</button></div></div></div>
 </div>
 
@@ -333,9 +333,18 @@
     const [venues, days] = await Promise.all([DB.venues(), DB.days(L.day)]);
     S.venues = venues; S.days = days; pickDay();
   }
-  let polling = false, baseAt = 0;
-  async function poll(force) {
-    if (polling || !S.signedIn) return; polling = true;
+  let polling = null, baseAt = 0;
+  async function poll(force = false) {
+    if (!S.signedIn) return;
+    if (polling) {
+      if (!force) return polling;
+      await polling;
+      return poll(true);
+    }
+    polling = refreshBoard(force).finally(() => { polling = null; });
+    return polling;
+  }
+  async function refreshBoard(force) {
     try {
       const L = lon();
       if (force || L.day !== S.today || Date.now() - baseAt > 60000) { await loadBase(); baseAt = Date.now(); }
@@ -346,7 +355,7 @@
     } catch (e) {
       S.err = /Failed to fetch|NetworkError|Load failed/i.test(e.message || '') ? 'no connection' : (e.message || 'error');
       if (/JWT|401|not authorized/i.test(e.message || '')) checkSession();
-    } finally { polling = false; render(); }
+    } finally { render(); }
   }
 
   // ---- saving changes: shown at once, sent in order, retried until saved ----
@@ -545,6 +554,29 @@
 
   // ---- set-up: venues and days -------------------------------------------------
   const pageLink = v => new URL('v.html?v=' + encodeURIComponent(v.slug), location.href).href;
+  function privateForm(value) {
+    try {
+      const u = new URL(value);
+      if (u.protocol === 'https:' && u.hostname.endsWith('.ts.net') && !u.username && !u.password && u.pathname === '/kd/screen') return u;
+    } catch (_) {}
+    return null;
+  }
+  function knownFormOrigin() {
+    const origins = new Set(S.venues.map(v => privateForm(v.form_url)?.origin).filter(Boolean));
+    return origins.size === 1 ? [...origins][0] : '';
+  }
+  function formAddress(id, origin) {
+    return origin && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)
+      ? origin + '/kd/screen?site=v-' + id : '';
+  }
+  function connectLink(v) {
+    const form = privateForm(v.form_url);
+    if (!form || form.searchParams.get('site') !== 'v-' + v.id) return '';
+    const u = new URL('/kd/connect', form.origin);
+    u.searchParams.set('site', 'v-' + v.id);
+    u.searchParams.set('name', v.name);
+    return u.href;
+  }
   function renderSetup(msg) {
     const L = lon(), vopts = S.venues.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
     const days = S.days.map(d => { const v = venueOf(d), on = d.id === S.dayId;
@@ -552,12 +584,13 @@
         <span>${d.day === L.day && !on ? `<button class="b-small" data-use="${esc(d.id)}">Use now</button> ` : ''}<button class="b-small" data-del="${esc(d.id)}">Remove</button></span></div>`; }).join('') || '<p class="k-sub">No days set yet.</p>';
     const venues = S.venues.map(v => `<details class="box"><summary class="line"><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots</small></span></summary>
       <form data-venue="${esc(v.id)}" style="display:grid;gap:10px">
-        <label>Name<input name="name" value="${esc(v.name)}" required></label>
+        <label>Name<input name="name" maxlength="100" value="${esc(v.name)}" required></label>
         <div class="grid2"><label>Price (£, 0 for free)<input name="price" type="number" min="0" step="0.5" value="${(v.price_pence / 100)}"></label>
           <label>Minutes in the chair<input name="session_min" type="number" min="5" max="90" value="${v.session_min}"></label>
           <label>Slot length (minutes)<input name="slot_min" type="number" min="5" max="120" value="${v.slot_min}"></label></div>
         <label>Stripe payment link (shown as the QR code)<input name="pay_url" type="url" value="${esc(v.pay_url || '')}" placeholder="https://buy.stripe.com/…"></label>
-        <label>Wellbeing form address on the Mac<input name="form_url" type="url" value="${esc(v.form_url || '')}" placeholder="https://…ts.net/kd/screen?site=…"></label>
+        <label>Wellbeing form address on the Mac<input name="form_url" type="url" value="${esc(v.form_url || '')}" placeholder="${esc(knownFormOrigin() || 'https://…ts.net')}/kd/screen"></label>
+        ${connectLink(v) ? `<a href="${esc(connectLink(v))}" target="_blank" rel="noopener noreferrer">Connect this venue on the Mac</a>` : ''}
         <label>What it is (shown on the public page)<textarea name="blurb" rows="2">${esc(v.blurb)}</textarea></label>
         <label>Where to find you<input name="where_text" value="${esc(v.where_text)}"></label>
         <div class="line"><span class="link">${esc(pageLink(v))}</span><button class="b-small" type="button" data-copy="${esc(pageLink(v))}">Copy page link</button></div>
@@ -568,7 +601,9 @@
           <label>From<input name="start" type="time" step="300" value="18:00" required></label><label>Until<input name="end" type="time" step="300" value="21:00" required></label></div>
           <button class="b-primary" type="submit">Add this day</button></form></div>
       <h2 style="font-size:18px">Venues</h2>${venues}
-      <form class="box" id="venue-form"><h2>Add a venue</h2><label>Name<input name="name" required placeholder="Venue name"></label><button class="b-ghost" type="submit">Add venue</button></form>
+      <form class="box" id="venue-form"><h2>Add a venue</h2><label>Name<input name="name" maxlength="100" required placeholder="Venue name"></label>
+        ${knownFormOrigin() ? `<p>Wellbeing forms go to ${esc(knownFormOrigin())}</p>` : '<label>Private Mac form address (for wellbeing forms)<input name="mac_form" type="url" placeholder="https://…ts.net/kd/screen"></label>'}
+        <button class="b-ghost" type="submit">Add venue</button></form>
       <div class="box"><div class="line"><span>Signed in <small id="who"></small></span><button class="b-small" id="b-out">Sign out</button></div></div>`;
     $('b-out').onclick = async () => { await DB.signOut(); location.reload(); };
   }
@@ -590,10 +625,32 @@
       if (f.id === 'day-form') { if (v.end <= v.start) return renderSetup('Until must be later than From.');
         await DB.addDay({ venue_id: v.venue, day: v.day, start_time: v.start, end_time: v.end }); await poll(true); renderSetup('Day added.'); }
       else if (f.id === 'venue-form') { const slug = v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'venue';
-        await DB.addVenue({ name: v.name.trim(), slug }); await poll(true); renderSetup('Venue added. Open it below to set the price and links.'); }
+        const origin = v.mac_form ? privateForm(v.mac_form.trim())?.origin : knownFormOrigin();
+        if (v.mac_form && !origin) throw new Error('Enter the private Mac form address ending in /kd/screen.');
+        const id = crypto.randomUUID();
+        const form_url = formAddress(id, origin);
+        await DB.addVenue({ id, name: v.name.trim(), slug, form_url: form_url || null });
+        await poll(true);
+        renderSetup(form_url ? 'Venue added. Connect it once before the first wellbeing form.' : 'Venue added. Set its private Mac form address to use wellbeing forms.');
+        const details = $('setup-body').querySelector('form[data-venue="' + id + '"]')?.closest('details');
+        if (details) { details.open = true; details.scrollIntoView({ block: 'nearest' }); } }
       else if (f.dataset.venue) { if (+v.slot_min < +v.session_min) return renderSetup('The slot must be at least as long as the time in the chair.');
+        const previous = S.venues.find(row => row.id === f.dataset.venue);
+        let address = v.form_url.trim();
+        if (address && previous.form_url && address !== previous.form_url) {
+          const next = privateForm(address);
+          const key = next?.searchParams.get('site');
+          if (!next || !key || (key.startsWith('v-') && key !== 'v-' + previous.id)
+            || (connectLink(previous) && key !== 'v-' + previous.id)) throw new Error('Use this venue’s own private Mac form address.');
+        }
+        if (address && !previous.form_url) {
+          const base = privateForm(address);
+          if (!base) throw new Error('Enter the private Mac form address ending in /kd/screen.');
+          address = formAddress(previous.id, base.origin);
+          if (!address) throw new Error('This venue needs a permanent ID.');
+        }
         await DB.updVenue(f.dataset.venue, { name: v.name.trim(), price_pence: Math.round((+v.price || 0) * 100), session_min: +v.session_min, slot_min: +v.slot_min,
-          pay_url: v.pay_url.trim() || null, form_url: v.form_url.trim() || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() }); await poll(true); renderSetup('Saved.'); }
+          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() }); await poll(true); renderSetup('Saved.'); }
     } catch (err) { renderSetup(err && err.code === '23505' ? 'That already exists (same venue and date, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection')); }
   });
 

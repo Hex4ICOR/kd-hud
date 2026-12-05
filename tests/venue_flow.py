@@ -1,0 +1,145 @@
+"""Run against the sibling kmmb-records checkout. All pages, identities and forms are synthetic."""
+import json
+import os
+from pathlib import Path
+import sys
+from urllib.parse import parse_qs, urlsplit
+import unittest
+import uuid
+
+BOARD = Path(__file__).resolve().parents[1]
+RECORDS = Path(os.environ.get("KD_RECORDS_SOURCE", BOARD.parent / "kmmb-records"))
+sys.path.insert(0, str(RECORDS))
+from tests.support import valid_payload
+from tests.ui_support import UICase
+
+BOARD_ORIGIN = "https://hex4icor.github.io"
+MAC = "https://synthetic-forms.ts.net"
+
+
+class VenueFlow(UICase):
+    viewport = {"width": 390, "height": 844}
+
+    def setUp(self):
+        super().setUp()
+
+        def board(route):
+            name = urlsplit(route.request.url).path.removeprefix("/kd-hud/")
+            if name in ("app.html", "sessions-config.js", "vendor/qrcode.js", "vendor/supabase.js"):
+                typ = "text/html" if name.endswith(".html") else "application/javascript"
+                return route.fulfill(body=(BOARD / name).read_bytes(), content_type=typ)
+            route.abort()
+
+        def mac(route):
+            parts = urlsplit(route.request.url)
+            headers = {**route.request.headers, **self.app.auth_headers()}
+            headers.pop("host", None)
+            path = parts.path + ("?" + parts.query if parts.query else "")
+            response = route.fetch(url=self.app.url + path, headers=headers)
+            route.fulfill(response=response)
+
+        self.context.route(BOARD_ORIGIN + "/**", board)
+        self.context.route(MAC + "/**", mac)
+        self.page.clock.set_fixed_time("2026-12-05T12:00:00Z")
+        self.page.goto(BOARD_ORIGIN + "/kd-hud/app.html?demo=1")
+        self.page.locator("#b-setup").click()
+
+    def test_create_submit_rename_submit(self):
+        board = self.page
+        add = board.locator("#venue-form")
+        add.locator("[name=name]").fill("SYNTHETIC Glasgow")
+        add.locator("[name=mac_form]").fill(MAC + "/kd/screen")
+        add.get_by_role("button", name="Add venue").click()
+        edit = board.locator("form[data-venue]").filter(has=board.locator('input[value="SYNTHETIC Glasgow"]'))
+        address = edit.locator("[name=form_url]").input_value()
+        site = parse_qs(urlsplit(address).query)["site"][0]
+        self.assertEqual(site, "v-" + edit.get_attribute("data-venue"))
+        self.assertEqual(self.app.request("GET", "/kd/screen?site=" + site)[0], 404)
+        link = edit.get_by_role("link", name="Connect this venue on the Mac").get_attribute("href")
+        self.page = self.context.new_page()
+        self.page.goto(link)
+        self.page.get_by_role("button", name="Connect this venue").click()
+        self.page.get_by_role("link", name="Open wellbeing form").click()
+        self.assertFalse((self.tv.path / site).exists())
+        self.fill_all(name="SYNTHETIC One")
+        self.submit()
+        self.page.locator("#saved-panel:not([hidden])").wait_for()
+        first = self.page.locator("#receipt").inner_text()
+        edit.locator("[name=name]").fill("SYNTHETIC Renamed")
+        edit.get_by_role("button", name="Save SYNTHETIC Glasgow").click()
+        board.get_by_text("Saved.", exact=True).wait_for()
+        renamed = board.locator(f'form[data-venue="{site[2:]}"]')
+        renamed.locator("xpath=..").locator("summary").click()
+        self.assertEqual(renamed.locator("[name=form_url]").input_value(), address)
+        self.page.goto(renamed.get_by_role("link", name="Connect this venue on the Mac").get_attribute("href"))
+        self.page.get_by_role("button", name="Update venue name on the Mac").click()
+        self.page.get_by_text("Connected. Open the form here or return to Sessions.").wait_for()
+        day = board.locator("#day-form")
+        day.locator("[name=venue]").select_option(site[2:])
+        day.get_by_role("button", name="Add this day").click()
+        board.locator(".line").filter(has_text="SYNTHETIC Renamed").get_by_role("button", name="Use now").click()
+        board.locator("#setup-close").click()
+        board.locator("#c-next").click()
+        board.locator("#k-mid [data-t]").first.click()
+        board.locator("#k-ini").fill("ST")
+        board.locator("#k-go").click()
+        frame = board.frame_locator("#form-slot iframe")
+        frame.locator("#name").fill("SYNTHETIC Two")
+        for choice in frame.locator('input[type="radio"][value="no"]').all():
+            choice.check(force=True)
+        frame.locator("#health-consent").check(force=True)
+        canvas = frame.locator("#sig-canvas")
+        canvas.scroll_into_view_if_needed()
+        box = canvas.bounding_box()
+        x, y = box["x"] + 20, box["y"] + 20
+        board.mouse.move(x, y)
+        board.mouse.down()
+        board.mouse.move(x + 100, y + 24, steps=10)
+        board.mouse.up()
+        frame.locator("#submit").click()
+        frame.locator("#saved-panel:not([hidden])").wait_for()
+        second = frame.locator("#receipt").inner_text()
+        board.get_by_text("Saved. Kenn: tap Next client, or press and hold, to carry on.").wait_for()
+        self.assertNotEqual(first, second)
+        records = self.tv.records()
+        self.assertEqual(len(records), 2)
+        self.assertEqual({p.parent for p in records}, {self.tv.path / site})
+        self.assertEqual({json.loads(p.read_text())["receipt"] for p in records}, {first, second})
+        self.assertEqual((self.tv.path / site).stat().st_mode & 0o777, 0o700)
+        self.assertTrue(all(p.stat().st_mode & 0o777 == 0o600 for p in records + self.tv.snapshots()))
+
+    def test_registration_is_private_idempotent_and_does_not_create_record_folders(self):
+        site = "v-" + str(uuid.uuid4())
+        url = "/api/kd/venues"
+        body = {"site": site, "label": "SYNTHETIC\u00a0Cafe\u0301\u200b"}
+        self.assertEqual(self.app.request("POST", url, body=body, auth=False)[0], 403)
+        self.assertEqual(self.app.request("POST", url, body=body, headers={"Origin": BOARD_ORIGIN})[0], 403)
+        self.assertEqual(self.app.request("POST", url, body={**body, "site": "unknown"})[0], 422)
+        self.assertEqual(self.app.post_json(valid_payload(site=site))[0], 422)
+        for _ in range(2):
+            self.assertEqual(self.app.request("POST", url, body=body)[0], 200)
+        self.assertIn("SYNTHETIC Café", self.app.request("GET", "/")[2].decode())
+        self.assertFalse((self.tv.path / site).exists())
+        self.assertEqual(self.app.request("GET", "/kd/screen?site=synthetic-site")[0], 200)
+        self.assertEqual(self.app.request("GET", "/kd/screen?site=" + site)[0], 200)
+        payload = valid_payload(site=site)
+        first = self.app.post_json(payload)
+        self.assertEqual(first[0], 200)
+        from tests.support import RunningApp
+        with RunningApp(self.app.config) as again:
+            status, duplicate = again.post_json(payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(duplicate["receipt"], first[1]["receipt"])
+        self.assertTrue(duplicate["duplicate"])
+        self.assertEqual(len(self.tv.records()), 1)
+        (self.tv.path / ".venues" / ("v-" + str(uuid.uuid4()))).write_bytes(b"\xff")
+        self.assertEqual(self.app.request("GET", "/")[0], 200)
+        self.tv.lock()
+        self.assertEqual(self.app.request("POST", url, body=body)[0], 503)
+        self.assertEqual(self.app.post_json(payload)[0], 503)
+        self.assertEqual(self.app.request("GET", "/kd/screen?site=" + site)[0], 503)
+        self.assertFalse(self.tv.path.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
