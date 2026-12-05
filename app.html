@@ -154,6 +154,7 @@
   .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 700; }
   .line small { color: var(--muted); font-weight: 500; }
   .link { color: var(--next-ink); word-break: break-all; font-size: 14px; -webkit-user-select: text; user-select: text; }
+  .venue-connect { display: flex; align-items: center; min-height: 44px; padding: 10px 14px; border-radius: 10px; background: var(--next); color: var(--next-ink); font-weight: 700; }
   #login { z-index: 50; align-items: center; justify-content: center; }
   #login .box { width: min(420px, 100%); }
   .msg { color: var(--warn); font-weight: 700; min-height: 1.3em; font-size: 14px; }
@@ -577,25 +578,28 @@
     u.searchParams.set('name', v.name);
     return u.href;
   }
-  function renderSetup(msg) {
+  function renderSetup(msg, venueId) {
     const L = lon(), vopts = S.venues.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
+    const openedVenue = S.venues.find(v => v.id === venueId);
     const days = S.days.map(d => { const v = venueOf(d), on = d.id === S.dayId;
       return `<div class="line"><span>${esc(niceDay(d.day))} · ${esc(v ? v.name : '?')} <small>${T(d.start_time)}–${T(d.end_time)}${on ? ' · on the board now' : ''}</small></span>
         <span>${d.day === L.day && !on ? `<button class="b-small" data-use="${esc(d.id)}">Use now</button> ` : ''}<button class="b-small" data-del="${esc(d.id)}">Remove</button></span></div>`; }).join('') || '<p class="k-sub">No days set yet.</p>';
-    const venues = S.venues.map(v => `<details class="box"><summary class="line"><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots</small></span></summary>
+    const venues = S.venues.map(v => `<details class="box"${v === openedVenue ? ' open' : ''}><summary class="line"${v === openedVenue ? ' aria-describedby="venue-feedback"' : ''}><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots</small></span></summary>
       <form data-venue="${esc(v.id)}" style="display:grid;gap:10px">
+        ${v === openedVenue ? `<p class="msg" id="venue-feedback" role="status">${esc(msg)}</p>` : ''}
+        ${connectLink(v) ? `<a class="venue-connect" href="${esc(connectLink(v))}" target="_blank" rel="noopener noreferrer">Connect this venue on the Mac</a>` : ''}
         <label>Name<input name="name" maxlength="100" value="${esc(v.name)}" required></label>
         <div class="grid2"><label>Price (£, 0 for free)<input name="price" type="number" min="0" step="0.5" value="${(v.price_pence / 100)}"></label>
           <label>Minutes in the chair<input name="session_min" type="number" min="5" max="90" value="${v.session_min}"></label>
           <label>Slot length (minutes)<input name="slot_min" type="number" min="5" max="120" value="${v.slot_min}"></label></div>
         <label>Stripe payment link (shown as the QR code)<input name="pay_url" type="url" value="${esc(v.pay_url || '')}" placeholder="https://buy.stripe.com/…"></label>
         <label>Wellbeing form address on the Mac<input name="form_url" type="url" value="${esc(v.form_url || '')}" placeholder="${esc(knownFormOrigin() || 'https://…ts.net')}/kd/screen"></label>
-        ${connectLink(v) ? `<a href="${esc(connectLink(v))}" target="_blank" rel="noopener noreferrer">Connect this venue on the Mac</a>` : ''}
         <label>What it is (shown on the public page)<textarea name="blurb" rows="2">${esc(v.blurb)}</textarea></label>
         <label>Where to find you<input name="where_text" value="${esc(v.where_text)}"></label>
         <div class="line"><span class="link">${esc(pageLink(v))}</span><button class="b-small" type="button" data-copy="${esc(pageLink(v))}">Copy page link</button></div>
+        <p class="msg" role="alert" data-venue-error hidden></p>
         <button class="b-primary" type="submit">Save ${esc(v.name)}</button></form></details>`).join('');
-    $('setup-body').innerHTML = `<div class="msg">${esc(msg || '')}</div>
+    $('setup-body').innerHTML = `${openedVenue ? '' : `<div class="msg" role="status">${esc(msg || '')}</div>`}
       <div class="box"><h2>Session days</h2>${days}
         <form id="day-form" style="display:grid;gap:10px"><div class="grid2"><label>Venue<select name="venue">${vopts}</select></label><label>Date<input name="day" type="date" value="${L.day}" min="${L.day}" required></label>
           <label>From<input name="start" type="time" step="300" value="18:00" required></label><label>Until<input name="end" type="time" step="300" value="21:00" required></label></div>
@@ -603,9 +607,15 @@
       <h2 style="font-size:18px">Venues</h2>${venues}
       <form class="box" id="venue-form"><h2>Add a venue</h2><label>Name<input name="name" maxlength="100" required placeholder="Venue name"></label>
         ${knownFormOrigin() ? `<p>Wellbeing forms go to ${esc(knownFormOrigin())}</p>` : '<label>Private Mac form address (for wellbeing forms)<input name="mac_form" type="url" placeholder="https://…ts.net/kd/screen"></label>'}
+        <p class="msg" role="alert" data-venue-error hidden></p>
         <button class="b-ghost" type="submit">Add venue</button></form>
       <div class="box"><div class="line"><span>Signed in <small id="who"></small></span><button class="b-small" id="b-out">Sign out</button></div></div>`;
     $('b-out').onclick = async () => { await DB.signOut(); location.reload(); };
+    if (openedVenue) {
+      const summary = $('setup-body').querySelector('details[open] > summary');
+      summary.focus({ preventScroll: true });
+      summary.scrollIntoView({ block: 'start' });
+    }
   }
   const openSetup = () => { renderSetup(); $('setup').classList.add('show'); };
   $('b-setup').onclick = openSetup; $('setup-close').onclick = () => $('setup').classList.remove('show');
@@ -621,6 +631,10 @@
   });
   $('setup-body').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f));
+    const previousFeedback = f.querySelector('#venue-feedback');
+    if (previousFeedback) previousFeedback.textContent = '';
+    const venueError = f.querySelector('[data-venue-error]');
+    if (venueError) venueError.hidden = true;
     try {
       if (f.id === 'day-form') { if (v.end <= v.start) return renderSetup('Until must be later than From.');
         await DB.addDay({ venue_id: v.venue, day: v.day, start_time: v.start, end_time: v.end }); await poll(true); renderSetup('Day added.'); }
@@ -631,10 +645,8 @@
         const form_url = formAddress(id, origin);
         await DB.addVenue({ id, name: v.name.trim(), slug, form_url: form_url || null });
         await poll(true);
-        renderSetup(form_url ? 'Venue added. Connect it once before the first wellbeing form.' : 'Venue added. Set its private Mac form address to use wellbeing forms.');
-        const details = $('setup-body').querySelector('form[data-venue="' + id + '"]')?.closest('details');
-        if (details) { details.open = true; details.scrollIntoView({ block: 'nearest' }); } }
-      else if (f.dataset.venue) { if (+v.slot_min < +v.session_min) return renderSetup('The slot must be at least as long as the time in the chair.');
+        renderSetup(form_url ? 'Venue added. Connect it once before the first wellbeing form.' : 'Venue added. Set its private Mac form address to use wellbeing forms.', id); }
+      else if (f.dataset.venue) { if (+v.slot_min < +v.session_min) throw new Error('The slot must be at least as long as the time in the chair.');
         const previous = S.venues.find(row => row.id === f.dataset.venue);
         let address = v.form_url.trim();
         if (address && previous.form_url && address !== previous.form_url) {
@@ -650,8 +662,14 @@
           if (!address) throw new Error('This venue needs a permanent ID.');
         }
         await DB.updVenue(f.dataset.venue, { name: v.name.trim(), price_pence: Math.round((+v.price || 0) * 100), session_min: +v.session_min, slot_min: +v.slot_min,
-          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() }); await poll(true); renderSetup('Saved.'); }
-    } catch (err) { renderSetup(err && err.code === '23505' ? 'That already exists (same venue and date, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection')); }
+          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() }); await poll(true); renderSetup('Saved.', f.dataset.venue); }
+    } catch (err) {
+      const msg = err && err.code === '23505' ? 'That already exists (same venue and date, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection');
+      if (!venueError) return renderSetup(msg);
+      venueError.textContent = msg;
+      venueError.hidden = false;
+      venueError.scrollIntoView({ block: 'nearest' });
+    }
   });
 
   // ---- no session today: start one from here ---------------------------------
