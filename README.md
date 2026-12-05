@@ -76,3 +76,5 @@ What is and is not stored:
 not depend on a CDN on the day.
 
 In Sessions **Set-up**, adding a venue reuses the private Mac form address from your existing venues. If the Mac address is new or ambiguous, enter it once. Open **Connect this venue on the Mac** and confirm. The first saved form creates a secure folder named for the permanent venue ID. Renaming the venue keeps that folder. An existing venue with no form can be connected by entering the Mac form address in its settings.
+
+After the wellbeing form says **Saved**, tap **Back to Sessions board** to return to treatment. The booking keeps its place and payment status. **Next client** continues the sign-in or payment flow when the form is inside Sessions, and opens a fresh form when the form is on its own.

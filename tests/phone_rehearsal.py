@@ -45,7 +45,7 @@ def main():
     raw.update(vault_path=str(vault), port=0, log_path=None, allowed_hosts=[form_host])
     cfg = config.from_dict(raw, RECORDS)
     board_cfg = replace(cfg, allowed_hosts=frozenset([board_host]))
-    forms = server.make_server(cfg)
+    forms = server.make_server(cfg, rehearsal_board_url="https://" + board_host + "/app.html?demo=1")
     form_origin = "https://" + form_host
 
     class Board(BaseHTTPRequestHandler):

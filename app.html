@@ -225,7 +225,7 @@
 
 <!-- wellbeing form, framed from the Mac -->
 <div class="layer" id="form-view">
-  <div id="form-bar"><span id="form-msg">Wellbeing screen</span><button class="hold" id="form-hold">Kenn: press and hold to return</button></div>
+  <div id="form-bar"><span id="form-msg">Wellbeing screen</span><button class="hold" id="form-hold">Kenn: press and hold to return</button><button id="form-board" hidden>Back to Sessions board</button></div>
     <div id="form-slot"><div id="form-fail"><p class="k-sub">Can't reach the form on the Mac. For a new venue, open Set-up and connect its form. Check Tailscale and the secure vault, or use a paper form and mark it screened.</p>
     <div class="actions"><button class="b-primary" id="fail-retry">Try again</button><button class="b-ghost" id="fail-back">Carry on without it</button></div></div></div>
 </div>
@@ -285,11 +285,47 @@
     let n = 0; const id = () => 'demo-' + (++n);
     const L = lon(), start = Math.max(0, Math.floor((L.min - 40) / 20) * 20);
     const venues = [{ id: 'v1', slug: 'demo', name: 'Demo venue', blurb: 'Sample', where_text: '', price_pence: 1500, pay_url: 'https://example.com/pay', form_url: null, session_min: 15, slot_min: 20, active: true }];
+    const seedAddress = venues[0].form_url;
+    const practiceMac = privateForm(seedAddress);
     const days = [{ id: 'd1', venue_id: 'v1', day: L.day, start_time: hm(start) + ':00', end_time: hm(Math.min(start + 240, 1439)) + ':00' }];
     const mk = (i, ini, status, extra) => Object.assign({ id: id(), day_id: 'd1', slot_time: hm(start + i * 20) + ':00', initials: ini, status, screened: false, paid: false, source: 'page', started_at: null, ended_at: null }, extra);
     const slots = [mk(0, 'AB', 'done', { screened: true, paid: true }), mk(1, 'CD', 'now', { screened: true, paid: true, started_at: new Date(Date.now() - 6 * 60000).toISOString() }), mk(2, 'EF', 'waiting', { screened: true }), mk(4, 'GH', 'waiting')];
+    // Keep this tab's demo appointments through a round trip to the private form.
+    const returnKey = 'kd-sess-demo-return';
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(returnKey));
+      sessionStorage.removeItem(returnKey);
+      if (saved?.day === L.day && saved.seed === seedAddress && Number.isInteger(saved.n)
+          && [saved.venues, saved.days, saved.slots].every(Array.isArray)) {
+        venues.splice(0, venues.length, ...saved.venues);
+        days.splice(0, days.length, ...saved.days);
+        slots.splice(0, slots.length, ...saved.slots);
+        n = saved.n;
+      }
+    } catch (_) {}
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) { try { sessionStorage.removeItem(returnKey); } catch (_) {} }
+    });
+    // Private practice venues share their settings across tabs, one entry per permanent ID.
+    const practicePrefix = 'kd-rehearsal-venue:';
+    if (practiceMac) {
+      const oldBoard = store.get('kd-sess-cache', {})?.venues;
+      const sameDemo = Array.isArray(oldBoard) && oldBoard.some(v => v?.id === 'v1' && v.form_url === seedAddress);
+      const legacy = store.get('kd-rehearsal-venues', sameDemo ? oldBoard : []);
+      const byId = new Map(venues.map(v => [v.id, v]));
+      const restore = v => {
+        if (v?.id && v.form_url && v.form_url === formAddress(v.id, practiceMac.origin)) byId.set(v.id, v);
+      };
+      if (Array.isArray(legacy)) legacy.forEach(restore);
+      try { Object.keys(localStorage).filter(k => k.startsWith(practicePrefix)).forEach(k => restore(store.get(k, null))); } catch (_) {}
+      venues.splice(0, venues.length, ...byId.values());
+    }
+    const rememberVenue = v => { if (practiceMac) store.set(practicePrefix + v.id, v); };
     const ok = v => Promise.resolve(JSON.parse(JSON.stringify(v)));
     return {
+      keepForReturn() {
+        try { sessionStorage.setItem(returnKey, JSON.stringify({ day: L.day, seed: seedAddress, n, venues, days, slots })); } catch (_) {}
+      },
       session: () => ok({ user: { email: 'demo' } }), signIn: () => ok({}), signOut: () => ok({}),
       venues: () => ok(venues), days: from => ok(days.filter(d => d.day >= from)),
       slots: dayId => ok(slots.filter(s => s.day_id === dayId && s.status !== 'cancelled').sort((a, b) => a.slot_time.localeCompare(b.slot_time))),
@@ -298,8 +334,8 @@
       updSlot: (i, p) => { const s = slots.find(x => x.id === i); Object.assign(s, p); return ok(s); },
       addDay: r => { const d = Object.assign({ id: id() }, r); days.push(d); return ok(d); },
       delDay: i => { const k = days.findIndex(d => d.id === i); if (k >= 0) days.splice(k, 1); return ok(null); },
-      addVenue: r => { const v = Object.assign({ id: id(), session_min: 15, slot_min: 20, price_pence: 0, blurb: '', where_text: '', active: true }, r); venues.push(v); return ok(v); },
-      updVenue: (i, p) => { const v = venues.find(x => x.id === i); Object.assign(v, p); return ok(v); }
+      addVenue: r => { const v = Object.assign({ id: crypto.randomUUID(), session_min: 15, slot_min: 20, price_pence: 0, blurb: '', where_text: '', active: true }, r); venues.push(v); rememberVenue(v); return ok(v); },
+      updVenue: (i, p) => { const v = venues.find(x => x.id === i); Object.assign(v, p); rememberVenue(v); return ok(v); }
     };
   }
   const DB = DEMO ? demoDB() : realDB();
@@ -307,6 +343,8 @@
   // ---- state ---------------------------------------------------------------
   const S = { venues: [], days: [], dayId: null, slots: [], lastOk: 0, err: '', signedIn: false, today: lon().day };
   let outbox = DEMO ? [] : store.get('kd-sess-outbox', []);     // slot changes not yet saved
+  const persistOutbox = () => { if (!DEMO) store.set('kd-sess-outbox', outbox); };
+  const dayKey = DEMO ? 'kd-sess-demo-day' : 'kd-sess-day';
   const cache = DEMO ? {} : store.get('kd-sess-cache', {});      // last board, so a reload offline still shows it
   const day = () => S.days.find(d => d.id === S.dayId) || null;
   const venueOf = d => d ? S.venues.find(v => v.id === d.venue_id) || null : null;
@@ -324,7 +362,7 @@
   // ---- loading: always today's list ----------------------------------------
   function pickDay() {
     const L = lon(), todays = S.days.filter(d => d.day === L.day);
-    const chosen = store.get('kd-sess-day', null);
+    const chosen = store.get(dayKey, null);
     let d = chosen && chosen.day === L.day ? todays.find(x => x.id === chosen.id) : null;
     if (!d) d = todays.find(x => toMin(x.start_time) - 60 <= L.min && L.min <= toMin(x.end_time) + 60) || todays.find(x => L.min <= toMin(x.end_time)) || todays[0] || null;
     if ((d && d.id) !== S.dayId) { S.dayId = d ? d.id : null; S.slots = []; }
@@ -351,7 +389,7 @@
       if (force || L.day !== S.today || Date.now() - baseAt > 60000) { await loadBase(); baseAt = Date.now(); }
       if (S.dayId) { const rows = await DB.slots(S.dayId); S.slots = rows; outbox.forEach(o => applyLocal(o.id, o.patch)); }
       S.lastOk = Date.now(); S.err = '';
-      store.set('kd-sess-cache', { venues: S.venues, days: S.days, dayId: S.dayId, slots: S.slots, at: S.lastOk, today: S.today });
+      if (!DEMO) store.set('kd-sess-cache', { venues: S.venues, days: S.days, dayId: S.dayId, slots: S.slots, at: S.lastOk, today: S.today });
       flush();
     } catch (e) {
       S.err = /Failed to fetch|NetworkError|Load failed/i.test(e.message || '') ? 'no connection' : (e.message || 'error');
@@ -361,7 +399,7 @@
 
   // ---- saving changes: shown at once, sent in order, retried until saved ----
   function applyLocal(id, patch) { const s = S.slots.find(x => x.id === id); if (s) Object.assign(s, patch); }
-  function upd(id, patch) { applyLocal(id, patch); outbox.push({ id, patch }); store.set('kd-sess-outbox', outbox); render(); flush(); }
+  function upd(id, patch) { applyLocal(id, patch); outbox.push({ id, patch }); persistOutbox(); render(); flush(); }
   let flushing = false;
   async function flush() {
     if (flushing) return; flushing = true;
@@ -369,7 +407,7 @@
         try { await DB.updSlot(outbox[0].id, outbox[0].patch); }
         catch (e) { // a change the database will never accept (the row has gone) is dropped; anything else waits and retries
           const gone = e && (e.code === 'PGRST116' || /^2[23]/.test(e.code || '')); if (!gone || !(await DB.session())) throw e; }
-        outbox.shift(); store.set('kd-sess-outbox', outbox); } }
+        outbox.shift(); persistOutbox(); } }
     catch (e) { /* stays in the outbox; the next poll tries again */ }
     finally { flushing = false; render(); }
   }
@@ -493,7 +531,7 @@
   // ---- client sign-in: pick a time, initials, form, pay -----------------------
   const K = { step: null, slot: null, time: null };
   function kiosk(step, slot) { K.step = step; K.slot = slot || null; K.time = null; $('kiosk').classList.add('show'); renderKiosk(); }
-  const closeKiosk = () => { $('kiosk').classList.remove('show'); K.step = null; render(); };
+  const closeKiosk = () => { $('kiosk').classList.remove('show'); K.step = null; K.slot = null; K.time = null; render(); };
   holdable($('k-hold'), closeKiosk);
   function afterForm() { const v = venue(), s = K.slot && S.slots.find(x => x.id === K.slot.id);
     if (s && v && v.price_pence > 0 && v.pay_url && !s.paid) { K.step = 'pay'; $('kiosk').classList.add('show'); renderKiosk(); } else if ($('kiosk').classList.contains('show')) { K.step = 'done'; renderKiosk(); } }
@@ -535,6 +573,8 @@
   function openForm(slot, done) {
     const v = venue(); if (!v || !v.form_url) { if (done) done(); return; }
     removeFrame(); formSlot = slot; formDone = done; formSaved = false;
+    $('form-board').hidden = true;
+    $('form-hold').hidden = false;
     $('form-msg').textContent = 'Wellbeing screen'; $('form-fail').classList.remove('show');
     frame = document.createElement('iframe'); frame.title = 'Wellbeing screen'; frame.referrerPolicy = 'no-referrer';
     frame.src = v.form_url + (v.form_url.includes('?') ? '&' : '?') + 'hud=1';
@@ -546,10 +586,22 @@
     let origin = ''; try { origin = new URL(v.form_url).origin; } catch (_) {} if (e.origin !== origin) return;
     const ev = e.data && e.data.kdHud;
     if (ev === 'ready') { clearTimeout(readyT); $('form-fail').classList.remove('show'); }
-    if (ev === 'saved') { formSaved = true; if (formSlot) upd(formSlot.id, { screened: true }); $('form-msg').textContent = 'Saved. Kenn: tap Next client, or press and hold, to carry on.'; }
+    if (ev === 'saved') {
+      formSaved = true;
+      if (formSlot) upd(formSlot.id, { screened: true });
+      $('form-msg').textContent = 'Wellbeing form saved.';
+      $('form-hold').hidden = true;
+      $('form-board').hidden = false;
+    }
     if (ev === 'next') closeForm();
   });
   holdable($('form-hold'), closeForm);
+  $('form-board').onclick = () => {
+    if (!formSaved || !frame) return;
+    closeKiosk();
+    closeForm();
+    $('b-signin').focus();
+  };
   $('fail-retry').onclick = () => openForm(formSlot, formDone);
   $('fail-back').onclick = closeForm;
 
@@ -584,10 +636,10 @@
     const days = S.days.map(d => { const v = venueOf(d), on = d.id === S.dayId;
       return `<div class="line"><span>${esc(niceDay(d.day))} · ${esc(v ? v.name : '?')} <small>${T(d.start_time)}–${T(d.end_time)}${on ? ' · on the board now' : ''}</small></span>
         <span>${d.day === L.day && !on ? `<button class="b-small" data-use="${esc(d.id)}">Use now</button> ` : ''}<button class="b-small" data-del="${esc(d.id)}">Remove</button></span></div>`; }).join('') || '<p class="k-sub">No days set yet.</p>';
-    const venues = S.venues.map(v => `<details class="box"${v === openedVenue ? ' open' : ''}><summary class="line"${v === openedVenue ? ' aria-describedby="venue-feedback"' : ''}><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots</small></span></summary>
+    const venues = S.venues.map(v => `<details class="box"${v === openedVenue ? ' open' : ''}><summary class="line"${v === openedVenue && msg ? ' aria-describedby="venue-feedback"' : ''}><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots</small></span></summary>
       <form data-venue="${esc(v.id)}" style="display:grid;gap:10px">
-        ${v === openedVenue ? `<p class="msg" id="venue-feedback" role="status">${esc(msg)}</p>` : ''}
-        ${connectLink(v) ? `<a class="venue-connect" href="${esc(connectLink(v))}" target="_blank" rel="noopener noreferrer">Connect this venue on the Mac</a>` : ''}
+        ${v === openedVenue && msg ? `<p class="msg" id="venue-feedback" role="status">${esc(msg)}</p>` : ''}
+        ${connectLink(v) ? `<a class="venue-connect" href="${esc(connectLink(v))}" rel="noreferrer">Connect this venue on the Mac</a>` : ''}
         <label>Name<input name="name" maxlength="100" value="${esc(v.name)}" required></label>
         <div class="grid2"><label>Price (£, 0 for free)<input name="price" type="number" min="0" step="0.5" value="${(v.price_pence / 100)}"></label>
           <label>Minutes in the chair<input name="session_min" type="number" min="5" max="90" value="${v.session_min}"></label>
@@ -618,14 +670,40 @@
     }
   }
   const openSetup = () => { renderSetup(); $('setup').classList.add('show'); };
+  function openLinkedVenue() {
+    const id = new URLSearchParams(location.hash.slice(1)).get('venue');
+    if (!id || !S.signedIn) return;
+    $('setup').classList.add('show');
+    renderSetup(S.venues.some(v => v.id === id) ? '' : 'This venue could not be found on this board.', id);
+  }
+  window.addEventListener('hashchange', openLinkedVenue);
+  function showVenueError(element, message) {
+    element.textContent = message;
+    element.hidden = false;
+    element.scrollIntoView({ block: 'nearest' });
+  }
   $('b-setup').onclick = openSetup; $('setup-close').onclick = () => $('setup').classList.remove('show');
   $('setup-body').addEventListener('click', async e => {
+    const link = e.target.closest('a.venue-connect');
+    if (link && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      const form = link.closest('form');
+      if ([...form.elements].some(field => field.name && field.value !== field.defaultValue)) {
+        e.preventDefault();
+        showVenueError(form.querySelector('[data-venue-error]'), 'Save your venue changes before opening its form.');
+        return;
+      }
+      if (DEMO) DB.keepForReturn();
+      if (location.hash.startsWith('#venue=')) history.replaceState(history.state, '', location.pathname + location.search);
+      $('setup').classList.remove('show');
+      link.hash = 'sessions';
+      return;
+    }
     const t = e.target.closest('button'); if (!t) return;
     try {
       if (t.dataset.del) { const d = S.days.find(x => x.id === t.dataset.del); const n = d && d.id === S.dayId ? live().length : 0;
         if (n && t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = `Remove and lose ${n} on the list?`; return; }
         await DB.delDay(t.dataset.del); await poll(true); renderSetup('Day removed.'); }
-      if (t.dataset.use) { store.set('kd-sess-day', { day: lon().day, id: t.dataset.use }); await poll(true); renderSetup('Board switched.'); }
+      if (t.dataset.use) { store.set(dayKey, { day: lon().day, id: t.dataset.use }); await poll(true); renderSetup('Board switched.'); }
       if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); t.textContent = 'Copied'; } catch (_) { t.textContent = 'Press and hold the link to copy'; } }
     } catch (err) { renderSetup('Could not save: ' + (err.message || 'check the connection')); }
   });
@@ -666,9 +744,7 @@
     } catch (err) {
       const msg = err && err.code === '23505' ? 'That already exists (same venue and date, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection');
       if (!venueError) return renderSetup(msg);
-      venueError.textContent = msg;
-      venueError.hidden = false;
-      venueError.scrollIntoView({ block: 'nearest' });
+      showVenueError(venueError, msg);
     }
   });
 
@@ -682,7 +758,7 @@
   // ---- sign-in and start-up -----------------------------------------------------
   async function checkSession() { let s = null; try { s = await DB.session(); } catch (_) {} S.signedIn = !!s; $('login').classList.toggle('show', !s); return s; }
   $('login-form').onsubmit = async e => { e.preventDefault(); $('li-go').disabled = true; $('li-msg').textContent = 'Signing in…';
-    try { await DB.signIn($('li-email').value.trim(), $('li-pass').value); $('li-pass').value = ''; $('li-msg').textContent = ''; await checkSession(); await poll(true); }
+    try { await DB.signIn($('li-email').value.trim(), $('li-pass').value); $('li-pass').value = ''; $('li-msg').textContent = ''; await checkSession(); await poll(true); openLinkedVenue(); }
     catch (err) { $('li-msg').textContent = /Invalid login/i.test(err.message || '') ? 'Wrong email or password.' : /Failed to fetch|NetworkError|Load failed/i.test(err.message || '') ? 'No connection. Check the Wi-Fi and try again.' : 'Could not sign in: ' + (err.message || 'check the connection'); }
     finally { $('li-go').disabled = false; } };
   async function keepAwake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (_) {} }
@@ -695,6 +771,7 @@
     render();
     await checkSession();
     await poll(true);
+    openLinkedVenue();
     setInterval(() => { render(); if (document.body.classList.contains('no-day')) renderNoDay(); }, 1000);
     setInterval(poll, POLL_MS);
   })();

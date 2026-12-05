@@ -73,6 +73,8 @@ class VenueFlow(UICase):
         self.page.locator("#saved-panel:not([hidden])").wait_for()
         first = self.page.locator("#receipt").inner_text()
         edit.locator("[name=name]").fill("SYNTHETIC Renamed")
+        edit.locator("[name=price]").fill("10")
+        edit.locator("[name=pay_url]").fill("https://example.invalid/test-payment")
         edit.get_by_role("button", name="Save SYNTHETIC Glasgow").click()
         board.get_by_text("Saved.", exact=True).wait_for()
         renamed = board.locator(f'form[data-venue="{site[2:]}"]')
@@ -106,7 +108,15 @@ class VenueFlow(UICase):
         frame.locator("#submit").click()
         frame.locator("#saved-panel:not([hidden])").wait_for()
         second = frame.locator("#receipt").inner_text()
-        board.get_by_text("Saved. Kenn: tap Next client, or press and hold, to carry on.").wait_for()
+        board.get_by_text("Wellbeing form saved.", exact=True).wait_for()
+        board.get_by_role("button", name="Back to Sessions board").click()
+        self.assertEqual(board.locator("#form-slot iframe").count(), 0)
+        self.assertFalse(board.locator("#kiosk").is_visible())
+        board.get_by_role("button", name="List", exact=True).click()
+        waiting = board.locator("#list-rows .row").filter(has_text="ST")
+        self.assertIn("screened", waiting.inner_text())
+        self.assertIn("waiting", waiting.inner_text())
+        self.assertIn("not paid", waiting.inner_text())
         self.assertNotEqual(first, second)
         records = self.tv.records()
         self.assertEqual(len(records), 2)
@@ -147,6 +157,90 @@ class VenueFlow(UICase):
         self.assertGreaterEqual(box["y"], 0)
         self.assertLessEqual(box["y"] + box["height"], 500)
         self.assertGreaterEqual(box["height"], 44)
+        edit.locator("[name=name]").fill("Pending name")
+        link.click()
+        self.assertIn("Save your venue changes", edit.get_by_role("alert").inner_text())
+        self.assertEqual(edit.locator("[name=name]").input_value(), "Pending name")
+
+    def test_standalone_save_returns_to_the_same_sessions_board(self):
+        page = self.page
+        page.locator("#setup-close").click()
+        page.locator("#s-next").click()
+        page.locator("#dlg .sw").filter(has_text="Paid").click()
+        page.get_by_role("button", name="Start 15 min").click()
+        self.assertEqual(page.locator("#s-who").inner_text(), "EF")
+        page.get_by_role("button", name="Set-up").click()
+        add = page.locator("#venue-form")
+        add.locator("[name=name]").fill("SYNTHETIC Return")
+        add.locator("[name=mac_form]").fill(MAC + "/kd/screen")
+        add.get_by_role("button", name="Add venue").click()
+        page.get_by_role("link", name="Connect this venue on the Mac").click()
+        page.get_by_role("button", name="Connect this venue").click()
+        page.get_by_role("link", name="Open wellbeing form").click()
+        self.fill_all()
+        self.submit()
+        page.get_by_role("button", name="Back to Sessions board").click()
+        page.wait_for_url(BOARD_ORIGIN + "/kd-hud/app.html?demo=1")
+        self.assertFalse(page.locator("#setup").is_visible())
+        self.assertTrue(page.get_by_role("button", name="Set-up").is_visible())
+        self.assertEqual(page.locator("#s-who").inner_text(), "EF")
+        self.assertIn("GH", page.locator("#s-next").inner_text())
+        page.get_by_role("button", name="List", exact=True).click()
+        self.assertIn("✓ paid", page.locator("#list-rows .row").filter(has_text="EF").inner_text())
+        self.assertEqual(len(self.context.pages), 1)
+        self.assertEqual(len(self.tv.records()), 1)
+
+    def test_private_rehearsal_venue_link_recovers_the_original_id_after_a_new_tab(self):
+        page = self.page
+        seed = MAC + "/kd/screen?site=synthetic-site"
+        html = (BOARD / "app.html").read_text().replace("form_url: null, session_min: 15",
+                "form_url: " + json.dumps(seed) + ", session_min: 15", 1)
+        board_url = BOARD_ORIGIN + "/kd-hud/app.html?demo=1"
+        self.context.route(board_url, lambda route: route.fulfill(body=html, content_type="text/html"))
+        page.goto(board_url)
+        key = str(uuid.uuid4())
+        address = MAC + "/kd/screen?site=v-" + key
+        previous = {"venues": [{"id": "v1", "form_url": seed}, {"id": key, "name": "Rehearsal Hall",
+                    "form_url": address, "session_min": 15, "slot_min": 20, "price_pence": 0, "slug": "hall"}]}
+        page.evaluate("(cache) => localStorage.setItem('kd-sess-cache', JSON.stringify(cache))", previous)
+        reopened = self.context.new_page()
+        reopened.goto(board_url + "#venue=" + key)
+        edit = reopened.locator("details[open] form")
+        self.assertEqual(edit.locator("[name=name]").input_value(), "Rehearsal Hall")
+        self.assertEqual(edit.locator("[name=form_url]").input_value(), address)
+        edit.locator("[name=name]").fill("Renamed Hall")
+        edit.get_by_role("button", name="Save Rehearsal Hall").click()
+        edit.get_by_text("Saved.", exact=True).wait_for()
+        reopened.reload()
+        self.assertEqual(edit.locator("[name=name]").input_value(), "Renamed Hall")
+        self.assertEqual(edit.get_attribute("data-venue"), key)
+
+        # The original tab can add another venue without overwriting the rename in the second tab.
+        page.get_by_role("button", name="Set-up").click()
+        add = page.locator("#venue-form")
+        add.locator("[name=name]").fill("Second practice venue")
+        add.get_by_role("button", name="Add venue").click()
+        second_key = page.locator("details[open] form").get_attribute("data-venue")
+        self.assertNotEqual(uuid.UUID(key), uuid.UUID(second_key))
+        reopened.reload()
+        self.assertEqual(edit.locator("[name=name]").input_value(), "Renamed Hall")
+        self.assertEqual(reopened.locator('form[data-venue="' + second_key + '"]').count(), 1)
+
+    def test_bookmarked_form_opens_the_board_without_sending_form_details(self):
+        page = self.page
+        board_url = BOARD_ORIGIN + "/kd-hud/app.html?demo=1"
+        for fragment, label in [("", "Back to Sessions board"), ("#venue-window", "Open Sessions board here")]:
+            with self.subTest(fragment=fragment):
+                old_count = len(self.tv.records())
+                page.goto(MAC + "/kd/screen?site=synthetic-site" + fragment)
+                self.fill_all()
+                self.submit()
+                with page.expect_request(lambda request: request.url == board_url) as navigation:
+                    page.get_by_role("button", name=label).click()
+                page.wait_for_url(board_url)
+                self.assertIsNone(navigation.value.header_value("referer"))
+                self.assertEqual(len(self.context.pages), 1)
+                self.assertEqual(len(self.tv.records()), old_count + 1)
 
     def test_registration_is_private_idempotent_and_does_not_create_record_folders(self):
         site = "v-" + str(uuid.uuid4())
