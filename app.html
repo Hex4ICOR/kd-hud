@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Sessions">
 <meta name="theme-color" content="#1C1A18">
 <link rel="manifest" href="sessions.webmanifest">
-<link rel="stylesheet" href="promo/idle-promo.css">
+<link rel="stylesheet" href="promo/traverse-poster.css">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <title>KnuckleDown Sessions</title>
@@ -245,31 +245,24 @@
 </form></div>
 
 <dialog id="promo" aria-labelledby="promo-title">
-  <div id="promo-body">
-    <div id="promo-copy">
-      <div id="promo-brand">KnuckleDown</div>
-      <h2 id="promo-title">Seated acupressure</h2>
-      <p id="promo-details">Fully clothed. No oils.</p>
+  <header id="promo-copy">
+    <h2 id="promo-title">Seated acupressure</h2>
+    <p id="promo-minutes" hidden></p>
+  </header>
+  <div id="promo-art" role="img" aria-label="KnuckleDown logo with a climber traversing its underside"></div>
+  <footer id="promo-footer">
+    <p id="promo-details">Fully clothed. No oils.</p>
+    <div id="promo-controls">
+      <button type="button" id="promo-back" autofocus>Back to board</button>
+      <button type="button" id="promo-motion">Pause animation</button>
     </div>
-    <div id="promo-art"><img id="promo-climber" alt=""></div>
-    <figure id="promo-booking" hidden>
-      <div id="promo-code"></div>
-      <figcaption>
-        <strong id="promo-invite">Scan to book</strong>
-        <span id="promo-venue"></span>
-      </figcaption>
-    </figure>
-  </div>
-  <div id="promo-controls">
-    <button type="button" id="promo-back" autofocus>Back to board</button>
-    <button type="button" id="promo-motion">Pause animation</button>
-  </div>
+  </footer>
 </dialog>
 
 <script src="sessions-config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="promo/idle-promo.js"></script>
+<script src="promo/traverse-poster.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -641,9 +634,8 @@
   $('fail-back').onclick = closeForm;
 
   // ---- set-up: venues and days -------------------------------------------------
-  const publicSessions = 'https://hex4icor.github.io/kd-hud/';
-  const pageLink = (v, root = location.href) => {
-    const url = new URL('v.html?v=' + encodeURIComponent(v.slug), root);
+  const pageLink = v => {
+    const url = new URL('v.html?v=' + encodeURIComponent(v.slug), location.href);
     if (DEMO) url.searchParams.set('demo', '1');
     return url.href;
   };
@@ -654,16 +646,11 @@
       const d = day(), v = venue(), L = lon();
       if (!S.signedIn || S.today !== L.day || !S.lastOk || Date.now() - S.lastOk >= STALE_MS
           || S.err || promoConfirmed !== promoRefresh || saving || outbox.length || queue().now) return null;
-      if (!d && !S.dayId) return { key: 'no-day', booking: null,
+      if (!d && !S.dayId) return { key: 'no-day',
         auto: noDayEdited !== L.day && !$('noday').contains(document.activeElement) };
       if (!d || !v || d.day !== L.day) return null;
-      const canBook = v.active !== false && d.open !== false && d.is_open !== false
-        && typeof v.slug === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(v.slug)
-        && L.min < toMin(d.end_time) && nextFree();
       const minutes = Number.isInteger(v.session_min) && v.session_min > 0 ? v.session_min : null;
-      return { key: d.id + ':' + v.slug, minutes, booking: canBook ? {
-        url: pageLink(v, publicSessions), name: DEMO ? 'Booking demo' : v.name
-      } : null };
+      return { key: d.id + ':' + v.id, minutes };
     },
     requireRefresh() {
       promoRefresh++;

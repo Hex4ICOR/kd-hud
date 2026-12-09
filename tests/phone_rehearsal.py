@@ -69,8 +69,8 @@ def main():
                 data = page.replace("<body>", '<body><p style="text-align:center">SYNTHETIC rehearsal · use made-up details</p>').encode()
             elif req.path == "/sessions-config.js":
                 data = b"window.KD = {tz:'Europe/London'};"
-            elif req.path in ("/vendor/qrcode.js", "/vendor/supabase.js", "/promo/idle-promo.css",
-                              "/promo/idle-promo.js", "/promo/climber-flip-wave.svg", "/promo/climber-still.svg",
+            elif req.path in ("/vendor/qrcode.js", "/vendor/supabase.js", "/promo/traverse-poster.css",
+                              "/promo/traverse-poster.js", "/promo/climber-traverse.svg", "/promo/climber-traverse-still.svg",
                               *(f"/promo/Montserrat-{w}.woff2" for w in (400, 500, 600, 800))):
                 data = (BOARD / req.path.lstrip("/")).read_bytes()
             else:
@@ -79,7 +79,11 @@ def main():
             self.send_header("Content-Type", mimetypes.guess_type(req.path)[0] or "application/octet-stream")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; frame-src " + form_origin)
+            # The poster embeds this one same-origin SVG so its animation clock can pause.
+            if req.path == "/promo/climber-traverse.svg":
+                self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'")
+            else:
+                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; frame-src " + form_origin)
             self.end_headers()
             self.wfile.write(data)
 

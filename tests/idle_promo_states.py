@@ -56,28 +56,28 @@ class ConfirmedBoard(suite.PromoBrowser):
         self.show = self.page.get_by_role("button", name="Show promo")
         self.poster = self.page.get_by_role("dialog", name="Seated acupressure")
 
-    def test_early_booking_then_remote_updates(self):
+    def assert_generic_offer(self):
+        expect(self.poster).to_be_visible()
+        expect(self.poster.locator("a, canvas, #promo-booking, #promo-code")).to_have_count(0)
+        self.assertNotRegex(self.poster.inner_text().lower(), r"book|available|scan")
+        expect(self.poster.locator("#promo-details")).to_have_text("Fully clothed. No oils.")
+
+    def test_venue_minutes_and_remote_updates(self):
         self.open_board()
         self.show.click()
-        expect(self.poster.get_by_text("Fictional North")).to_be_visible()
-        expect(self.poster.locator("#promo-details")).to_have_text("15 minutes. Fully clothed. No oils.")
+        self.assert_generic_offer()
+        expect(self.poster.locator("#promo-minutes")).to_have_text("15 minutes")
         self.assertNotIn("private", self.poster.inner_html())
-        canonical = self.page.evaluate("""url => {
-            const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
-            const svg = qr.createSvgTag({cellSize: 1, margin: 4, scalable: true});
-            return new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('path').getAttribute('d');
-        }""", suite.HOST + "/kd-hud/v.html?v=north")
-        expect(self.poster.locator("#promo-code path")).to_have_attribute("d", canonical)
         self.page.evaluate("fixture.days[0].open = false")
         self.page.clock.run_for(6_000)
         expect(self.poster).to_be_visible()
-        expect(self.poster.locator("#promo-booking")).not_to_be_visible()
+        self.assert_generic_offer()
         self.page.evaluate("fixture.days.shift()")
         self.page.clock.run_for(6_000)
         expect(self.poster).not_to_be_visible()
         self.show.click()
-        expect(self.poster.get_by_text("Fictional South")).to_be_visible()
-        expect(self.poster.locator("#promo-details")).to_have_text("20 minutes. Fully clothed. No oils.")
+        self.assert_generic_offer()
+        expect(self.poster.locator("#promo-minutes")).to_have_text("20 minutes")
         self.page.evaluate("""fixture.slots.push({ id: 'synthetic', day_id: 'south-day', slot_time: '13:00',
             status: 'now', initials: 'ZZ', started_at: '2026-12-09T11:00:00Z' })""")
         self.page.clock.run_for(6_000)
@@ -90,8 +90,8 @@ class ConfirmedBoard(suite.PromoBrowser):
         expect(self.page.locator("#noday")).to_be_visible()
         self.page.clock.run_for(61_000)
         expect(self.poster).to_be_visible()
-        expect(self.poster.locator("#promo-booking")).not_to_be_visible()
-        expect(self.poster.locator("#promo-details")).to_have_text("Fully clothed. No oils.")
+        self.assert_generic_offer()
+        expect(self.poster.locator("#promo-minutes")).not_to_be_visible()
         self.page.keyboard.press("Escape")
         requested_start = self.page.locator("#nd-start")
         requested_start.fill("13:35")
@@ -99,26 +99,25 @@ class ConfirmedBoard(suite.PromoBrowser):
         expect(self.poster).not_to_be_visible()
         self.show.click()
         expect(self.poster).to_be_visible()
-        expect(self.poster.locator("#promo-booking")).not_to_be_visible()
+        self.assert_generic_offer()
         self.poster.get_by_role("button", name="Back to board").click()
         expect(requested_start).to_have_value("13:35")
 
     def test_fully_booked_and_ended_days_keep_the_generic_poster(self):
         self.open_board()
         self.show.click()
-        code = self.poster.locator("#promo-booking")
-        expect(code).to_be_visible()
+        self.assert_generic_offer()
         self.page.evaluate("""fixture.slots = ['13:00', '13:20', '13:40', '14:00', '14:20', '14:40']
             .map((time, i) => ({id: String(i), day_id: 'north-day', slot_time: time, status: 'waiting'}))""")
         self.page.clock.run_for(6_000)
-        expect(code).not_to_be_visible()
+        self.assert_generic_offer()
         self.page.evaluate("fixture.slots = []")
         self.page.clock.run_for(6_000)
-        expect(code).to_be_visible()
+        self.assert_generic_offer()
         self.page.evaluate("Object.assign(fixture.days[0], {start_time: '11:46', end_time: '12:01'})")
         self.page.clock.run_for(60_000)
         expect(self.poster).to_be_visible()
-        expect(code).not_to_be_visible()
+        self.assert_generic_offer()
 
     def test_offline_closes_and_reconnect_restarts_idle_timer(self):
         self.open_board()

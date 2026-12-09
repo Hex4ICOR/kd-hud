@@ -44,15 +44,24 @@ class PromoBrowser(unittest.TestCase):
 
 
 class IdlePromo(PromoBrowser):
-    def test_instant_demo_qr_and_keyboard_return(self):
+    def test_immediate_ad_pause_and_keyboard_return(self):
+        requests = []
+        self.page.on("request", lambda request: requests.append(urlsplit(request.url)))
         self.page.goto(BOARD + "?demo=1&promo=1")
         panel = self.page.get_by_role("dialog", name="Seated acupressure")
         expect(panel).to_be_visible()
-        expect(panel.get_by_role("img", name="Public booking QR code")).to_be_visible()
-        expect(panel.get_by_text("Booking demo")).to_be_visible()
+        expect(panel.locator("a, canvas, #promo-booking, #promo-code")).to_have_count(0)
+        expect(panel.get_by_text("Scan to book")).to_have_count(0)
         expect(panel.get_by_role("button", name="Back to board")).to_be_focused()
-        panel.get_by_role("button", name="Pause animation").click()
-        expect(panel.locator("#promo-climber")).to_have_attribute("src", "promo/climber-still.svg")
+        art = panel.locator("#promo-climber")
+        expect(art).to_have_attribute("data", "promo/climber-traverse.svg")
+        self.page.wait_for_function("document.querySelector('#promo-climber').contentDocument?.documentElement.localName === 'svg'")
+        self.page.keyboard.press("Tab")
+        expect(panel.get_by_role("button", name="Pause animation")).to_be_focused()
+        self.page.keyboard.press("Space")
+        self.assertTrue(art.evaluate("o => o.contentDocument.documentElement.animationsPaused()"))
+        panel.get_by_role("button", name="Play animation").click()
+        self.assertFalse(art.evaluate("o => o.contentDocument.documentElement.animationsPaused()"))
         self.page.keyboard.press("Escape")
         expect(panel).not_to_be_visible()
         show = self.page.get_by_role("button", name="Show promo")
@@ -63,6 +72,8 @@ class IdlePromo(PromoBrowser):
         expect(panel).not_to_be_visible()
         expect(show).to_be_focused()
         expect(self.page.locator("dialog#dlg")).not_to_be_visible()
+        self.assertTrue(all(req.netloc == urlsplit(HOST).netloc for req in requests))
+        self.assertFalse(any(req.path.endswith("/v.html") or "/rpc/" in req.path for req in requests))
 
     def test_full_idle_interval_and_no_click_through(self):
         self.page.goto(BOARD + "?demo=1&promo=1")
@@ -86,10 +97,14 @@ class IdlePromo(PromoBrowser):
         self.addCleanup(self.context.close)
         self.context.route("**/*", self.serve)
         page = self.context.new_page()
+        artwork_requests = []
+        page.on("request", lambda req: artwork_requests.append(req.url) if "climber-traverse" in req.url else None)
         page.goto(BOARD + "?demo=1&promo=1")
         poster = page.locator("#promo")
         expect(poster).to_be_visible()
-        expect(poster.locator("#promo-climber")).to_have_attribute("src", "promo/climber-still.svg")
+        expect(poster.locator("#promo-still")).to_have_attribute("src", "promo/climber-traverse-still.svg")
+        expect(poster.locator("#promo-climber")).to_have_count(0)
+        self.assertNotIn(HOST + "/kd-hud/promo/climber-traverse.svg", artwork_requests)
         expect(poster.get_by_role("button", name="Pause animation")).not_to_be_visible()
         page.touchscreen.tap(100, 210)
         expect(poster).not_to_be_visible()

@@ -50,14 +50,14 @@ and stays as the fallback.
 ### Idle promo
 
 Open `app.html?demo=1&promo=1` to preview the poster immediately with an empty
-demo chair. Its QR leads to the public booking demo. After returning to the
+demo chair. The poster shows the turning KnuckleDown logo with a climber. After returning to the
 board, use **Show promo** or leave it idle for a minute. Tap the poster, choose
 **Back to board**, or press Escape to return. The animation has a pause button
 and defaults to the still when the device requests reduced motion.
 
 On the Sessions board, the promo is available with a confirmed empty chair.
-The booking QR appears only when the selected venue has an open slot that day.
-A known empty day shows the generic poster. Editing the start-day form stops
+The poster shows the venue’s configured treatment duration when available.
+A known empty day shows the service without a duration. Editing the start-day form stops
 the automatic promo, and unsaved values stay in place when you return.
 
 How it stays live:
