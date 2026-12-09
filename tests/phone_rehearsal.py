@@ -69,7 +69,9 @@ def main():
                 data = page.replace("<body>", '<body><p style="text-align:center">SYNTHETIC rehearsal · use made-up details</p>').encode()
             elif req.path == "/sessions-config.js":
                 data = b"window.KD = {tz:'Europe/London'};"
-            elif req.path in ("/vendor/qrcode.js", "/vendor/supabase.js"):
+            elif req.path in ("/vendor/qrcode.js", "/vendor/supabase.js", "/promo/idle-promo.css",
+                              "/promo/idle-promo.js", "/promo/climber-flip-wave.svg", "/promo/climber-still.svg",
+                              *(f"/promo/Montserrat-{w}.woff2" for w in (400, 500, 600, 800))):
                 data = (BOARD / req.path.lstrip("/")).read_bytes()
             else:
                 return self.send_error(404)

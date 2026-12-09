@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Sessions">
 <meta name="theme-color" content="#1C1A18">
 <link rel="manifest" href="sessions.webmanifest">
+<link rel="stylesheet" href="promo/idle-promo.css">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <title>KnuckleDown Sessions</title>
@@ -197,6 +198,7 @@
     <button class="b-small" id="b-list">List</button>
     <button class="b-small" id="b-cover">Cover screen</button>
     <button class="b-small" id="b-setup">Set-up</button>
+    <button class="b-small" id="b-promo" hidden>Show promo</button>
   </div>
   <div class="status" id="status"><span class="dot"></span><span id="status-text">Connecting…</span></div>
   <div class="stats" id="stats"></div>
@@ -242,14 +244,38 @@
   <div class="msg" id="li-msg"></div>
 </form></div>
 
+<dialog id="promo" aria-labelledby="promo-title">
+  <div id="promo-body">
+    <div id="promo-copy">
+      <div id="promo-brand">KnuckleDown</div>
+      <h2 id="promo-title">Seated acupressure</h2>
+      <p id="promo-details">Fully clothed. No oils.</p>
+    </div>
+    <div id="promo-art"><img id="promo-climber" alt=""></div>
+    <figure id="promo-booking" hidden>
+      <div id="promo-code"></div>
+      <figcaption>
+        <strong id="promo-invite">Scan to book</strong>
+        <span id="promo-venue"></span>
+      </figcaption>
+    </figure>
+  </div>
+  <div id="promo-controls">
+    <button type="button" id="promo-back" autofocus>Back to board</button>
+    <button type="button" id="promo-motion">Pause animation</button>
+  </div>
+</dialog>
+
 <script src="sessions-config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
+<script src="promo/idle-promo.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const qs = new URLSearchParams(location.search);
   const DEMO = qs.get('demo') === '1';
+  const PROMO_DEMO = DEMO && qs.get('promo') === '1';
   const POLL_MS = 5000, STALE_MS = 30000;
   const pad = n => String(n).padStart(2, '0');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -289,9 +315,9 @@
     const practiceMac = privateForm(seedAddress);
     const days = [{ id: 'd1', venue_id: 'v1', day: L.day, start_time: hm(start) + ':00', end_time: hm(Math.min(start + 240, 1439)) + ':00' }];
     const mk = (i, ini, status, extra) => Object.assign({ id: id(), day_id: 'd1', slot_time: hm(start + i * 20) + ':00', initials: ini, status, screened: false, paid: false, source: 'page', started_at: null, ended_at: null }, extra);
-    const slots = [mk(0, 'AB', 'done', { screened: true, paid: true }), mk(1, 'CD', 'now', { screened: true, paid: true, started_at: new Date(Date.now() - 6 * 60000).toISOString() }), mk(2, 'EF', 'waiting', { screened: true }), mk(4, 'GH', 'waiting')];
+    const slots = PROMO_DEMO ? [] : [mk(0, 'AB', 'done', { screened: true, paid: true }), mk(1, 'CD', 'now', { screened: true, paid: true, started_at: new Date(Date.now() - 6 * 60000).toISOString() }), mk(2, 'EF', 'waiting', { screened: true }), mk(4, 'GH', 'waiting')];
     // Keep this tab's demo appointments through a round trip to the private form.
-    const returnKey = 'kd-sess-demo-return';
+    const returnKey = PROMO_DEMO ? 'kd-sess-promo-demo-return' : 'kd-sess-demo-return';
     try {
       const saved = JSON.parse(sessionStorage.getItem(returnKey));
       sessionStorage.removeItem(returnKey);
@@ -344,7 +370,7 @@
   const S = { venues: [], days: [], dayId: null, slots: [], lastOk: 0, err: '', signedIn: false, today: lon().day };
   let outbox = DEMO ? [] : store.get('kd-sess-outbox', []);     // slot changes not yet saved
   const persistOutbox = () => { if (!DEMO) store.set('kd-sess-outbox', outbox); };
-  const dayKey = DEMO ? 'kd-sess-demo-day' : 'kd-sess-day';
+  const dayKey = PROMO_DEMO ? 'kd-sess-promo-demo-day' : DEMO ? 'kd-sess-demo-day' : 'kd-sess-day';
   const cache = DEMO ? {} : store.get('kd-sess-cache', {});      // last board, so a reload offline still shows it
   const day = () => S.days.find(d => d.id === S.dayId) || null;
   const venueOf = d => d ? S.venues.find(v => v.id === d.venue_id) || null : null;
@@ -360,21 +386,17 @@
     return slotTimes(d, v).find(t => !taken.has(t) && (d.day > L.day || toMin(t) + v.session_min > L.min)) || null; }
 
   // ---- loading: always today's list ----------------------------------------
-  function pickDay() {
-    const L = lon(), todays = S.days.filter(d => d.day === L.day);
+  function pickDay(days, L) {
+    const todays = days.filter(d => d.day === L.day);
     const chosen = store.get(dayKey, null);
-    let d = chosen && chosen.day === L.day ? todays.find(x => x.id === chosen.id) : null;
-    if (!d) d = todays.find(x => toMin(x.start_time) - 60 <= L.min && L.min <= toMin(x.end_time) + 60) || todays.find(x => L.min <= toMin(x.end_time)) || todays[0] || null;
-    if ((d && d.id) !== S.dayId) { S.dayId = d ? d.id : null; S.slots = []; }
+    const selected = chosen?.day === L.day && todays.find(x => x.id === chosen.id);
+    return selected || todays.find(x => toMin(x.start_time) - 60 <= L.min && L.min <= toMin(x.end_time) + 60)
+      || todays.find(x => L.min <= toMin(x.end_time)) || todays[0] || null;
   }
-  async function loadBase() {
-    const L = lon(); S.today = L.day;
-    const [venues, days] = await Promise.all([DB.venues(), DB.days(L.day)]);
-    S.venues = venues; S.days = days; pickDay();
-  }
-  let polling = null, baseAt = 0;
+  let polling = null, baseAt = 0, promoRefresh = 0, promoConfirmed = -1;
   async function poll(force = false) {
     if (!S.signedIn) return;
+    if (force) { promoRefresh++; promo.update(); }
     if (polling) {
       if (!force) return polling;
       await polling;
@@ -385,10 +407,15 @@
   }
   async function refreshBoard(force) {
     try {
-      const L = lon();
-      if (force || L.day !== S.today || Date.now() - baseAt > 60000) { await loadBase(); baseAt = Date.now(); }
-      if (S.dayId) { const rows = await DB.slots(S.dayId); S.slots = rows; outbox.forEach(o => applyLocal(o.id, o.patch)); }
-      S.lastOk = Date.now(); S.err = '';
+      const L = lon(), refresh = promoRefresh;
+      const readBase = force || refresh !== promoConfirmed || L.day !== S.today
+        || Date.now() - baseAt > 60_000 || promo.open;
+      const [venues, days] = readBase ? await Promise.all([DB.venues(), DB.days(L.day)]) : [S.venues, S.days];
+      const dayId = readBase ? pickDay(days, L)?.id || null : S.dayId;
+      const slots = dayId ? await DB.slots(dayId) : [];
+      Object.assign(S, { venues, days, dayId, slots, today: L.day, lastOk: Date.now(), err: '' });
+      outbox.forEach(o => applyLocal(o.id, o.patch));
+      if (readBase) { baseAt = S.lastOk; promoConfirmed = refresh; }
       if (!DEMO) store.set('kd-sess-cache', { venues: S.venues, days: S.days, dayId: S.dayId, slots: S.slots, at: S.lastOk, today: S.today });
       flush();
     } catch (e) {
@@ -400,7 +427,14 @@
   // ---- saving changes: shown at once, sent in order, retried until saved ----
   function applyLocal(id, patch) { const s = S.slots.find(x => x.id === id); if (s) Object.assign(s, patch); }
   function upd(id, patch) { applyLocal(id, patch); outbox.push({ id, patch }); persistOutbox(); render(); flush(); }
-  let flushing = false;
+  let flushing = false, saving = 0;
+  async function save(write) {
+    saving++;
+    promo.update();
+    try { return await write(); }
+    catch (error) { promoRefresh++; throw error; }
+    finally { saving--; }
+  }
   async function flush() {
     if (flushing) return; flushing = true;
     try { while (outbox.length && S.signedIn) {
@@ -414,7 +448,7 @@
   async function addSlot(time, initials, source) {
     const ini = (initials || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
     if (!ini) throw new Error('Type initials first.');
-    try { const s = await DB.addSlot({ day_id: S.dayId, slot_time: time, initials: ini, source }); S.slots.push(s); render(); return s; }
+    try { const s = await save(() => DB.addSlot({ day_id: S.dayId, slot_time: time, initials: ini, source })); S.slots.push(s); render(); return s; }
     catch (e) { if (e && e.code === '23505') throw new Error('That time has just been taken. Pick another.'); throw new Error('Could not save. Check the connection and try again.'); }
   }
   function start(slot) { const q = queue(); if (q.now && q.now.id !== slot.id) upd(q.now.id, { status: 'done', ended_at: new Date().toISOString() });
@@ -454,6 +488,7 @@
     if (S.err && S.lastOk && age > STALE_MS) { b.textContent = `Connection lost (${S.err}). Showing the board as it was. Changes are kept and sent when it returns.`; b.classList.add('show'); }
     else b.classList.remove('show');
     if ($('list').classList.contains('show')) renderList();
+    promo.update();
   }
   function renderSession(q, v) {
     const s = q.now; document.body.classList.toggle('in-session', !!s && !!v);
@@ -606,7 +641,35 @@
   $('fail-back').onclick = closeForm;
 
   // ---- set-up: venues and days -------------------------------------------------
-  const pageLink = v => new URL('v.html?v=' + encodeURIComponent(v.slug), location.href).href;
+  const publicSessions = 'https://hex4icor.github.io/kd-hud/';
+  const pageLink = (v, root = location.href) => {
+    const url = new URL('v.html?v=' + encodeURIComponent(v.slug), root);
+    if (DEMO) url.searchParams.set('demo', '1');
+    return url.href;
+  };
+  let noDayEdited = '';
+  $('noday').addEventListener('input', () => { noDayEdited = lon().day; });
+  const promo = window.initIdlePromo?.({
+    getPoster() {
+      const d = day(), v = venue(), L = lon();
+      if (!S.signedIn || S.today !== L.day || !S.lastOk || Date.now() - S.lastOk >= STALE_MS
+          || S.err || promoConfirmed !== promoRefresh || saving || outbox.length || queue().now) return null;
+      if (!d && !S.dayId) return { key: 'no-day', booking: null,
+        auto: noDayEdited !== L.day && !$('noday').contains(document.activeElement) };
+      if (!d || !v || d.day !== L.day) return null;
+      const canBook = v.active !== false && d.open !== false && d.is_open !== false
+        && typeof v.slug === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(v.slug)
+        && L.min < toMin(d.end_time) && nextFree();
+      const minutes = Number.isInteger(v.session_min) && v.session_min > 0 ? v.session_min : null;
+      return { key: d.id + ':' + v.slug, minutes, booking: canBook ? {
+        url: pageLink(v, publicSessions), name: DEMO ? 'Booking demo' : v.name
+      } : null };
+    },
+    requireRefresh() {
+      promoRefresh++;
+      if (!document.hidden && navigator.onLine) poll(true);
+    }
+  }) || { update() {}, open: false };
   function privateForm(value) {
     try {
       const u = new URL(value);
@@ -702,7 +765,7 @@
     try {
       if (t.dataset.del) { const d = S.days.find(x => x.id === t.dataset.del); const n = d && d.id === S.dayId ? live().length : 0;
         if (n && t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = `Remove and lose ${n} on the list?`; return; }
-        await DB.delDay(t.dataset.del); await poll(true); renderSetup('Day removed.'); }
+        await save(() => DB.delDay(t.dataset.del)); await poll(true); renderSetup('Day removed.'); }
       if (t.dataset.use) { store.set(dayKey, { day: lon().day, id: t.dataset.use }); await poll(true); renderSetup('Board switched.'); }
       if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); t.textContent = 'Copied'; } catch (_) { t.textContent = 'Press and hold the link to copy'; } }
     } catch (err) { renderSetup('Could not save: ' + (err.message || 'check the connection')); }
@@ -715,13 +778,13 @@
     if (venueError) venueError.hidden = true;
     try {
       if (f.id === 'day-form') { if (v.end <= v.start) return renderSetup('Until must be later than From.');
-        await DB.addDay({ venue_id: v.venue, day: v.day, start_time: v.start, end_time: v.end }); await poll(true); renderSetup('Day added.'); }
+        await save(() => DB.addDay({ venue_id: v.venue, day: v.day, start_time: v.start, end_time: v.end })); await poll(true); renderSetup('Day added.'); }
       else if (f.id === 'venue-form') { const slug = v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'venue';
         const origin = v.mac_form ? privateForm(v.mac_form.trim())?.origin : knownFormOrigin();
         if (v.mac_form && !origin) throw new Error('Enter the private Mac form address ending in /kd/screen.');
         const id = crypto.randomUUID();
         const form_url = formAddress(id, origin);
-        await DB.addVenue({ id, name: v.name.trim(), slug, form_url: form_url || null });
+        await save(() => DB.addVenue({ id, name: v.name.trim(), slug, form_url: form_url || null }));
         await poll(true);
         renderSetup(form_url ? 'Venue added. Connect it once before the first wellbeing form.' : 'Venue added. Set its private Mac form address to use wellbeing forms.', id); }
       else if (f.dataset.venue) { if (+v.slot_min < +v.session_min) throw new Error('The slot must be at least as long as the time in the chair.');
@@ -739,8 +802,8 @@
           address = formAddress(previous.id, base.origin);
           if (!address) throw new Error('This venue needs a permanent ID.');
         }
-        await DB.updVenue(f.dataset.venue, { name: v.name.trim(), price_pence: Math.round((+v.price || 0) * 100), session_min: +v.session_min, slot_min: +v.slot_min,
-          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() }); await poll(true); renderSetup('Saved.', f.dataset.venue); }
+        await save(() => DB.updVenue(f.dataset.venue, { name: v.name.trim(), price_pence: Math.round((+v.price || 0) * 100), session_min: +v.session_min, slot_min: +v.slot_min,
+          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() })); await poll(true); renderSetup('Saved.', f.dataset.venue); }
     } catch (err) {
       const msg = err && err.code === '23505' ? 'That already exists (same venue and date, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection');
       if (!venueError) return renderSetup(msg);
@@ -752,7 +815,7 @@
   function renderNoDay() { const sel = $('nd-venue'); if (sel.options.length !== S.venues.length) sel.innerHTML = S.venues.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
     if (!$('nd-start').value) { const L = lon(), a = Math.floor(L.min / 20) * 20; $('nd-start').value = hm(a); $('nd-end').value = hm(Math.min(a + 180, 23 * 60 + 55)); } }
   $('nd-go').onclick = async () => { const s = $('nd-start').value, e = $('nd-end').value; if (!s || !e || e <= s) { $('nd-msg').textContent = 'Until must be later than From.'; return; }
-    try { await DB.addDay({ venue_id: $('nd-venue').value, day: lon().day, start_time: s, end_time: e }); $('nd-msg').textContent = ''; await poll(true); }
+    try { await save(() => DB.addDay({ venue_id: $('nd-venue').value, day: lon().day, start_time: s, end_time: e })); $('nd-msg').textContent = ''; await poll(true); }
     catch (err) { $('nd-msg').textContent = err && err.code === '23505' ? 'That venue already has a session today. Open Set-up to use it.' : 'Could not save. Check the connection.'; } };
 
   // ---- sign-in and start-up -----------------------------------------------------
@@ -762,8 +825,13 @@
     catch (err) { $('li-msg').textContent = /Invalid login/i.test(err.message || '') ? 'Wrong email or password.' : /Failed to fetch|NetworkError|Load failed/i.test(err.message || '') ? 'No connection. Check the Wi-Fi and try again.' : 'Could not sign in: ' + (err.message || 'check the connection'); }
     finally { $('li-go').disabled = false; } };
   async function keepAwake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (_) {} }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); poll(true); } });
-  window.addEventListener('online', () => poll(true));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      keepAwake();
+      if (!window.initIdlePromo) poll(true);
+    }
+  });
+  if (!window.initIdlePromo) window.addEventListener('online', () => poll(true));
 
   (async () => {
     keepAwake();
@@ -772,6 +840,7 @@
     await checkSession();
     await poll(true);
     openLinkedVenue();
+    if (PROMO_DEMO) promo.update({ force: true });
     setInterval(() => { render(); if (document.body.classList.contains('no-day')) renderNoDay(); }, 1000);
     setInterval(poll, POLL_MS);
   })();

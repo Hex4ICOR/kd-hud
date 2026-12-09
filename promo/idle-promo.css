@@ -1,0 +1,141 @@
+@font-face {
+  font-family: 'KD Montserrat';
+  src: url('Montserrat-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'KD Montserrat';
+  src: url('Montserrat-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'KD Montserrat';
+  src: url('Montserrat-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'KD Montserrat';
+  src: url('Montserrat-800.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+
+/* KnuckleDown GL-003 §§2b, 3 and 8. The artwork carries the terracotta accent. */
+#b-promo { min-height: 44px; }
+#promo {
+  --kd-dark-canvas: #141210;
+  --kd-dark-ink: #F5F3F0;
+  --kd-dark-muted: #E0DEDA;
+  --kd-dark-border: #888480;
+  --kd-space-sm: 8px;
+  --kd-space-md: 16px;
+  --kd-space-lg: 24px;
+  --kd-space-xl: 32px;
+  --kd-space-2xl: 48px;
+  --kd-space-3xl: 64px;
+  --kd-type-display: 3.5rem;
+  --kd-type-heading: 2.25rem;
+  --kd-type-subhead: 1.375rem;
+  --kd-type-body: 1rem;
+  --kd-tap-min: 44px;
+
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  background: var(--kd-dark-canvas);
+  color: var(--kd-dark-ink);
+  font: 400 var(--kd-type-body)/1.55 'KD Montserrat', sans-serif;
+  padding: max(var(--kd-space-md), env(safe-area-inset-top))
+           max(var(--kd-space-md), env(safe-area-inset-right))
+           max(var(--kd-space-md), env(safe-area-inset-bottom))
+           max(var(--kd-space-md), env(safe-area-inset-left));
+}
+#promo[open] { display: grid; grid-template-rows: 1fr auto; }
+#promo-body {
+  display: grid;
+  gap: var(--kd-space-lg);
+  align-content: center;
+  justify-items: start;
+  width: min(100%, 76rem);
+  margin: auto;
+  padding-block: var(--kd-space-lg);
+}
+#promo-copy { display: grid; gap: var(--kd-space-sm); }
+#promo-brand {
+  font-size: var(--kd-type-body);
+  font-weight: 500;
+  letter-spacing: .10em;
+  text-transform: uppercase;
+}
+#promo h2 {
+  font-size: var(--kd-type-heading);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  margin: 0;
+}
+#promo p { color: var(--kd-dark-muted); margin: 0; }
+#promo-art { justify-self: center; width: min(100%, 49dvh); aspect-ratio: 4 / 5; }
+#promo-climber { width: 100%; height: 100%; display: block; object-fit: contain; }
+#promo-booking { text-align: center; justify-self: center; width: 100%; }
+#promo-code { width: 100%; max-width: 22dvh; margin-inline: auto; }
+#promo-code svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; }
+#promo-invite { display: block; margin-top: var(--kd-space-sm); font-size: var(--kd-type-subhead); font-weight: 500; line-height: 1.3; }
+#promo-venue { display: block; overflow-wrap: anywhere; }
+#promo-controls { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--kd-space-sm); }
+#promo-controls button {
+  min-width: var(--kd-tap-min); min-height: var(--kd-tap-min);
+  padding: var(--kd-space-sm) var(--kd-space-md);
+  background: transparent; border: 1px solid var(--kd-dark-border); border-radius: 0;
+  color: var(--kd-dark-ink); font: 600 var(--kd-type-body)/1.3 'KD Montserrat', sans-serif;
+}
+#promo-controls button:is(:hover, :active) { background: var(--panel); }
+#promo-controls button:focus-visible {
+  outline: 3px solid var(--kd-dark-ink);
+  outline-offset: 2px;
+}
+
+@media (min-width: 620px) {
+  #promo { padding-inline: max(var(--kd-space-xl), env(safe-area-inset-left), env(safe-area-inset-right)); }
+  #promo h2 { font-size: var(--kd-type-display); }
+}
+
+@media (orientation: portrait), (max-width: 619px) {
+  #promo.has-booking #promo-body {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: var(--kd-space-md);
+    align-items: center;
+  }
+  #promo-copy { grid-column: 1 / -1; }
+  #promo-code { max-width: 24dvh; }
+}
+
+@media (orientation: portrait) and (min-width: 620px) {
+  #promo.has-booking #promo-body { gap: var(--kd-space-2xl) var(--kd-space-xl); }
+}
+
+@media (orientation: landscape) and (min-width: 620px) {
+  /* GL-003 §8: the art and negative space get the larger share of a 40/60 split. */
+  #promo-body {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto auto;
+    column-gap: var(--kd-space-2xl);
+  }
+  #promo:not(.has-booking) #promo-body { grid-template-rows: auto; align-items: center; }
+  #promo:not(.has-booking) #promo-art { grid-row: 1; }
+  #promo-art { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+  #promo-booking { text-align: left; }
+  #promo-code { max-width: max(8rem, 26dvh); margin-inline: 0; }
+  #promo-invite { margin-top: var(--kd-space-md); }
+}
+@media (orientation: landscape) and (min-width: 1000px) and (min-height: 600px) {
+  #promo-body { padding-inline: var(--kd-space-3xl); }
+}

@@ -1,5 +1,6 @@
 """Run against the sibling kmmb-records checkout. All pages, identities and forms are synthetic."""
 import json
+import mimetypes
 import os
 from pathlib import Path
 import sys
@@ -25,8 +26,10 @@ class VenueFlow(UICase):
 
         def board(route):
             name = urlsplit(route.request.url).path.removeprefix("/kd-hud/")
-            if name in ("app.html", "sessions-config.js", "vendor/qrcode.js", "vendor/supabase.js"):
-                typ = "text/html" if name.endswith(".html") else "application/javascript"
+            if name in ("app.html", "sessions-config.js", "vendor/qrcode.js", "vendor/supabase.js",
+                        "promo/idle-promo.css", "promo/idle-promo.js", "promo/climber-flip-wave.svg",
+                        "promo/climber-still.svg", *(f"promo/Montserrat-{w}.woff2" for w in (400, 500, 600, 800))):
+                typ = mimetypes.guess_type(name)[0]
                 return route.fulfill(body=(BOARD / name).read_bytes(), content_type=typ)
             route.abort()
 
