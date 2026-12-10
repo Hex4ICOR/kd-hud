@@ -66,6 +66,11 @@ How it stays live:
   `sess_days`, `sess_slots`). "Today" is always worked out in Glasgow time on each refresh, so the
   board and the venue page never show an earlier day. The board refreshes every 5 seconds, the
   venue page every 10.
+- **Weekly days:** in Set-up, "Weekly days" adds a venue's day every week (for example Thursdays
+  10:00 to 14:00). The database keeps the next four weeks of those days on the list (`sess_weekly`,
+  topped up nightly). "Skip this date" on one of them removes that date and it is not added back.
+  Days that already have bookings are never removed or moved by a rule change.
+- The venue page lets people pick any session day in the next four weeks, then a free time.
 - A day is a venue, a date and a from/until time. Free slots are worked out from those and the
   venue's slot length; only taken slots are stored. Change any of it in Set-up on the iPad.
 - With no session set for today the board offers "Start today's session" (venue, from, until).
