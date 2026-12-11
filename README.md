@@ -60,6 +60,21 @@ The poster shows the venue’s configured treatment duration when available.
 A known empty day shows the service without a duration. Editing the start-day form stops
 the automatic promo, and unsaved values stay in place when you return.
 
+#### Welcome screens
+
+A venue can have a welcome title, for example "Wellness day reset". Set it in **Set-up**, in the
+venue's own settings, under **Welcome title for the idle screens**. With a title, the promo turns
+through three welcome screens and then the poster, 12 seconds each: the welcome (venue name,
+title, today's hours and "Where to find you"), what to expect (minutes in the chair), and how it
+works (three steps). Leave the title empty for the poster alone.
+
+- The title is kept on this iPad only (in the browser's own storage). It is not sent to the
+  database, so set it on the iPad that stands by the chair.
+- The screens are words only: no code, no link, no initials and nothing about which times are open.
+- **Pause animation** also stops the screens turning. With reduced motion the first welcome screen
+  stays put.
+- Preview with sample data: `app.html?demo=1&promo=1&welcome=Wellness%20day%20reset`.
+
 How it stays live:
 
 - Venues, session days and slots live in the KnuckleDown Supabase project (tables `sess_venues`,

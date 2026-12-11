@@ -250,6 +250,26 @@
     <p id="promo-minutes" hidden></p>
   </header>
   <div id="promo-art" role="img" aria-label="KnuckleDown logo with a climber traversing its underside"></div>
+  <div id="promo-welcome" aria-live="off" hidden>
+    <section data-screen="1">
+      <p class="promo-label">Welcome, <span id="promo-w-venue"></span></p>
+      <p class="promo-display" id="promo-w-title"></p>
+      <p class="promo-line" id="promo-w-when"></p>
+    </section>
+    <section data-screen="2" hidden>
+      <p class="promo-label">What to expect</p>
+      <p class="promo-display" id="promo-w-length"></p>
+      <p class="promo-line">Seated acupressure. Stay as you are.</p>
+    </section>
+    <section data-screen="3" hidden>
+      <p class="promo-label">How it works</p>
+      <ol class="promo-steps">
+        <li><b>Pick a time</b><span>Your initials are all we need. No name, no email.</span></li>
+        <li><b>Come 5 minutes early</b><span>Kenn does a quick wellbeing form with you on his iPad.</span></li>
+        <li><b>Sit down</b><span id="promo-w-sit"></span></li>
+      </ol>
+    </section>
+  </div>
   <footer id="promo-footer">
     <p id="promo-details">Fully clothed. No oils.</p>
     <div id="promo-controls">
@@ -640,6 +660,10 @@
     return url.href;
   };
   let noDayEdited = '';
+  // The welcome title is this iPad's own note for a venue. It never goes to the database.
+  const PREVIEW_WELCOME = PROMO_DEMO ? (qs.get('welcome') || '').trim().slice(0, 60) : '';
+  const welcomeKey = id => 'kd-sess-welcome:' + id;
+  const welcomeTitle = v => PREVIEW_WELCOME || String(store.get(welcomeKey(v.id), '') || '').trim().slice(0, 60);
   $('noday').addEventListener('input', () => { noDayEdited = lon().day; });
   const promo = window.initIdlePromo?.({
     getPoster() {
@@ -650,7 +674,9 @@
         auto: noDayEdited !== L.day && !$('noday').contains(document.activeElement) };
       if (!d || !v || d.day !== L.day) return null;
       const minutes = Number.isInteger(v.session_min) && v.session_min > 0 ? v.session_min : null;
-      return { key: d.id + ':' + v.id, minutes };
+      const title = welcomeTitle(v);
+      return { key: d.id + ':' + v.id, minutes, welcome: title ? { title, venue: v.name,
+        hours: `${T(d.start_time)} to ${T(d.end_time)}`, where: (v.where_text || '').trim() } : null };
     },
     requireRefresh() {
       promoRefresh++;
@@ -698,6 +724,7 @@
         <label>Wellbeing form address on the Mac<input name="form_url" type="url" value="${esc(v.form_url || '')}" placeholder="${esc(knownFormOrigin() || 'https://…ts.net')}/kd/screen"></label>
         <label>What it is (shown on the public page)<textarea name="blurb" rows="2">${esc(v.blurb)}</textarea></label>
         <label>Where to find you<input name="where_text" value="${esc(v.where_text)}"></label>
+        <label>Welcome title for the idle screens (kept on this iPad, empty for none)<input name="welcome" maxlength="60" value="${esc(store.get(welcomeKey(v.id), ''))}" placeholder="Wellness day reset"></label>
         <div class="line"><span class="link">${esc(pageLink(v))}</span><button class="b-small" type="button" data-copy="${esc(pageLink(v))}">Copy page link</button></div>
         <p class="msg" role="alert" data-venue-error hidden></p>
         <button class="b-primary" type="submit">Save ${esc(v.name)}</button></form></details>`).join('');
@@ -790,7 +817,9 @@
           if (!address) throw new Error('This venue needs a permanent ID.');
         }
         await save(() => DB.updVenue(f.dataset.venue, { name: v.name.trim(), price_pence: Math.round((+v.price || 0) * 100), session_min: +v.session_min, slot_min: +v.slot_min,
-          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() })); await poll(true); renderSetup('Saved.', f.dataset.venue); }
+          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() }));
+        store.set(welcomeKey(f.dataset.venue), (v.welcome || '').trim().slice(0, 60));
+        await poll(true); renderSetup('Saved.', f.dataset.venue); }
     } catch (err) {
       const msg = err && err.code === '23505' ? 'That already exists (same venue and date, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection');
       if (!venueError) return renderSetup(msg);
