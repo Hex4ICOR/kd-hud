@@ -118,3 +118,46 @@
   /* Keep the rotating K clear of the keyboard focus ring on a 4:3 iPad. */
   #promo-art { inset-block: calc(var(--edge) + var(--kd-space-xl) + var(--kd-space-sm)); }
 }
+
+/* Welcome screens. They take the place of the masthead and the artwork, and keep the footer.
+   Screen 1 is terracotta, screen 2 the dark canvas, screen 3 the light one (GL-003 §2b). */
+#promo[data-screen] > #promo-copy, #promo[data-screen] > #promo-art { visibility: hidden; }
+#promo[data-screen="2"] { background: #141210; color: #F5F3F0; }
+#promo[data-screen="3"] { background: #F5F3F0; }
+#promo[data-screen] #promo-controls button:focus-visible { outline-color: currentColor; }
+#promo-welcome {
+  grid-row: 1 / 3; grid-column: 1; min-height: 0;
+  display: grid; align-content: center;
+  padding-block: var(--kd-space-md);
+}
+#promo-welcome[hidden], #promo-welcome section[hidden] { display: none; }
+#promo-welcome section { display: grid; gap: clamp(var(--kd-space-md), 3vmin, var(--kd-space-xl)); max-width: 62rem; }
+.promo-label {
+  font-size: clamp(var(--kd-type-body), 2.6vmin, var(--kd-type-subhead));
+  font-weight: 600; letter-spacing: .10em; text-transform: uppercase; overflow-wrap: anywhere;
+}
+.promo-display {
+  font-size: clamp(var(--kd-type-heading), 12.5vmin, 7rem);
+  font-weight: 800; line-height: 1; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance;
+}
+.promo-line {
+  font-size: clamp(var(--kd-type-subhead), 4.3vmin, var(--kd-type-heading));
+  font-weight: 500; letter-spacing: -.02em;
+}
+.promo-steps {
+  list-style: none; counter-reset: step;
+  display: grid; gap: clamp(var(--kd-space-md), 3vmin, var(--kd-space-xl));
+}
+.promo-steps li { counter-increment: step; display: grid; grid-template-columns: auto 1fr; column-gap: var(--kd-space-lg); align-items: baseline; }
+.promo-steps li::before {
+  content: counter(step); grid-row: 1 / 3;
+  font-size: clamp(var(--kd-type-display), 11vmin, 6rem); font-weight: 800; line-height: 1; color: #A04A12;
+}
+.promo-steps b { font-size: clamp(var(--kd-type-subhead), 5vmin, 2.75rem); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+.promo-steps span { font-size: clamp(var(--kd-type-body), 2.9vmin, var(--kd-type-subhead)); font-weight: 500; }
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
+  #promo-welcome { position: relative; z-index: 1; }
+  .promo-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--kd-space-2xl); }
+  .promo-steps li { grid-template-columns: 1fr; row-gap: var(--kd-space-sm); align-content: start; }
+  .promo-steps li::before { grid-row: auto; }
+}
