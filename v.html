@@ -9,7 +9,8 @@
 <title>KnuckleDown chair massage</title>
 <!--
   KnuckleDown venue page: the link a venue forwards by email or WhatsApp.
-  One fixed address per venue (v.html?v=<venue>). Always shows today's list, or the next session day.
+  One fixed address per venue (v.html?v=<venue>). Shows today's list or the next session day, and lets people
+  pick any session day in the next four weeks.
   It reads two things from the KnuckleDown database: which times are taken, and whether the chair is busy.
   It never receives initials or anything about anyone else. Signing up sends initials and a time, nothing more.
   Preview with sample data: v.html?demo=1
@@ -35,6 +36,11 @@
   @keyframes pulse { 50% { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .dot { animation: none !important; } }
   .box { background: var(--panel); border-radius: 16px; padding: 18px; display: grid; gap: 12px; }
+  .days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+  .days button { flex: none; font-size: 15px; padding: 10px 14px; white-space: nowrap; }
+  .days button[aria-pressed="true"] { background: var(--now); color: #fff; }
+  .days button small { font-size: 10px; }
+  .days button[aria-pressed="true"] small { color: #fff; }
   .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
   button { font: inherit; font-weight: 800; border: 0; border-radius: 12px; padding: 14px 8px; font-size: 18px; cursor: pointer; color: var(--ink); background: var(--next); font-variant-numeric: tabular-nums; }
   button small { display: block; font-size: 11px; font-weight: 700; color: var(--next-ink); letter-spacing: .04em; text-transform: uppercase; }
@@ -85,6 +91,7 @@
   </section>
   <section class="box" id="book" hidden>
     <h2 id="book-h"></h2>
+    <div class="days" id="days" role="group" aria-label="Pick a day" hidden></div>
     <div class="slots" id="slots"></div>
     <p id="book-note"></p>
   </section>
@@ -124,41 +131,55 @@
   const demo = (() => { const d = new Date(), fmt = new Intl.DateTimeFormat('en-GB', { timeZone: KD.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     const p = {}; fmt.formatToParts(d).forEach(x => p[x.type] = x.value); const today = `${p.year}-${p.month}-${p.day}`, min = +p.hour * 60 + +p.minute, start = Math.max(0, Math.floor((min - 40) / 20) * 20);
     const taken = [hm(start), hm(start + 20), hm(start + 40), hm(start + 80)];
+    const plus = n => { const x = new Date(today + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    const later = [{ day: plus(7), start: '10:00', end: '14:00', taken: ['10:20'] }, { day: plus(14), start: '10:00', end: '14:00', taken: [] }];
     return { load: async () => ({ found: true, today, now: `${p.hour}:${p.minute}:00`, venue: { name: 'Demo venue', blurb: 'A 15-minute seated acupressure massage for shoulders, arms and hands. Fully clothed, no oils, no changing.', where: 'Look for the KnuckleDown chair by reception.', price_pence: 1500, pay_url: 'https://example.com/pay', session_min: 15, slot_min: 20 },
-        day: { day: today, start: hm(start), end: hm(Math.min(start + 240, 1439)), taken: taken.slice(), waiting: 2, chair_busy: true, chair_free_in_sec: 7 * 60 }, upcoming: [{ day: today, start: hm(start), end: hm(Math.min(start + 240, 1439)) }] }),
-      join: async (day, time) => taken.includes(time) ? { ok: false, why: 'taken' } : (taken.push(time), { ok: true, time, day }) }; })();
+        day: { day: today, start: hm(start), end: hm(Math.min(start + 240, 1439)), taken: taken.slice(), waiting: 2, chair_busy: true, chair_free_in_sec: 7 * 60 }, upcoming: [{ day: today, start: hm(start), end: hm(Math.min(start + 240, 1439)) }, ...later.map(({ day, start, end }) => ({ day, start, end }))],
+        days: [{ day: today, start: hm(start), end: hm(Math.min(start + 240, 1439)), taken: taken.slice() }, ...later.map(x => ({ ...x, taken: x.taken.slice() }))] }),
+      join: async (day, time) => { const list = day === today ? taken : (later.find(x => x.day === day) || { taken: [] }).taken;
+        return list.includes(time) ? { ok: false, why: 'taken' } : (list.push(time), { ok: true, time, day }); } }; })();
   const load = () => DEMO ? demo.load() : rpc('sess_public', { p_slug: slug });
   const join = (day, time, ini) => DEMO ? demo.join(day, time) : rpc('sess_public_join', { p_slug: slug, p_day: day, p_time: time, p_initials: ini });
 
   // ---- page ---------------------------------------------------------------
-  let D = null, picked = null, lastOk = 0, asking = false;
+  let D = null, picked = null, lastOk = 0, asking = false, sel = null;
+  const d0 = () => ((Array.isArray(D.days) && D.days.length ? D.days : [D.day]).find(x => x && x.day === sel)) || D.day;
   function render() {
     if (!D) return;
     if (!D.found) { $('h').textContent = 'This link is not in use'; $('state').textContent = 'Ask the venue for the current KnuckleDown link.'; ['live', 'book', 'ask', 'later', 'yours'].forEach(i => $(i).hidden = true); return; }
-    const v = D.venue, d = D.day, nowMin = toMin(D.now), price = v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(v.price_pence % 100 ? 2 : 0) : '';
+    // Bookable days: every session day in the next four weeks (older servers send only the next day).
+    const list = Array.isArray(D.days) && D.days.length ? D.days : D.day ? [D.day] : [];
+    if (!list.some(x => x.day === sel)) sel = list.length ? list[0].day : null;
+    const nd = D.day, d = list.find(x => x.day === sel) || null;
+    const v = D.venue, nowMin = toMin(D.now), price = v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(v.price_pence % 100 ? 2 : 0) : '';
     document.title = `KnuckleDown at ${v.name}`;
     $('h').textContent = `Chair massage at ${v.name}`;
     $('blurb').textContent = v.blurb || '';
     const facts = [`${v.session_min} minutes`]; if (price) facts.push(price + (v.pay_url ? ', pay now or at the chair' : ', pay at the chair by card or phone')); if (v.where) facts.push(v.where);
     $('facts').replaceChildren(...facts.map(f => { const s = document.createElement('span'); s.className = 'fact'; s.textContent = f; return s; }));
     $('state').textContent = '';
-    let mine = getMine(); if (mine && (!d || mine.day < D.today)) mine = null;
+    let mine = getMine(); if (mine && mine.day < D.today) mine = null;
 
     // live line
-    const live = $('live'), isToday = d && d.day === D.today;
-    live.hidden = !d; live.className = 'live';
-    if (d) {
-      const started = isToday && nowMin >= toMin(d.start);
-      if (isToday && d.chair_busy) { const m = Math.ceil(d.chair_free_in_sec / 60); live.classList.add('busy');
-        $('live-text').innerHTML = `Someone is in the chair now<small>${m > 0 ? `Done in about ${m} minute${m === 1 ? '' : 's'}` : 'Just finishing'}${d.waiting ? ` · ${d.waiting} waiting` : ''}</small>`; }
-      else if (started) { live.classList.add('free'); $('live-text').innerHTML = d.waiting ? `Between sessions<small>${d.waiting} booked and waiting</small>` : `The chair is free right now<small>Come over, or pick a time below</small>`; }
-      else $('live-text').innerHTML = isToday ? `Today from ${d.start} to ${d.end}<small>Pick a time below</small>` : `Next session: ${niceDay(d.day)}<small>${d.start} to ${d.end}</small>`;
+    const live = $('live'), nextToday = nd && nd.day === D.today, isToday = d && d.day === D.today;
+    live.hidden = !nd; live.className = 'live';
+    if (nd) {
+      const started = nextToday && nowMin >= toMin(nd.start);
+      if (nextToday && nd.chair_busy) { const m = Math.ceil(nd.chair_free_in_sec / 60); live.classList.add('busy');
+        $('live-text').innerHTML = `Someone is in the chair now<small>${m > 0 ? `Done in about ${m} minute${m === 1 ? '' : 's'}` : 'Just finishing'}${nd.waiting ? ` · ${nd.waiting} waiting` : ''}</small>`; }
+      else if (started) { live.classList.add('free'); $('live-text').innerHTML = nd.waiting ? `Between sessions<small>${nd.waiting} booked and waiting</small>` : `The chair is free right now<small>Come over, or pick a time below</small>`; }
+      else $('live-text').innerHTML = nextToday ? `Today from ${nd.start} to ${nd.end}<small>Pick a time below</small>` : `Next session: ${niceDay(nd.day)}<small>${nd.start} to ${nd.end}</small>`;
     }
 
     // times
     const book = $('book'), ask = $('ask'); book.hidden = !d || asking; ask.hidden = !asking;
     if (d && !asking) {
-      $('book-h').textContent = isToday ? `Today's times` : `Times for ${niceDay(d.day)}`;
+      $('book-h').textContent = list.length > 1 ? 'Pick a day, then a time' : isToday ? `Today's times` : `Times for ${niceDay(d.day)}`;
+      const chips = $('days'); chips.hidden = list.length < 2;
+      chips.replaceChildren(...(list.length < 2 ? [] : list.map(x => { const b = document.createElement('button'), dt = new Date(x.day + 'T12:00:00Z');
+        b.type = 'button'; b.setAttribute('aria-pressed', String(x.day === sel));
+        b.innerHTML = x.day === D.today ? `Today<small>${x.start}–${x.end}</small>` : `${dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}<small>${x.start}–${x.end}</small>`;
+        b.onclick = () => { sel = x.day; render(); }; return b; })));
       const taken = new Set(d.taken), cells = [];
       for (let m = toMin(d.start); m + v.session_min <= toMin(d.end); m += v.slot_min) {
         if (isToday && m + v.session_min < nowMin) continue;
@@ -169,7 +190,7 @@
       }
       $('slots').replaceChildren(...cells);
       const free = cells.filter(b => !b.disabled).length;
-      $('book-note').textContent = !cells.length ? 'No times left today.' : free ? `${free} open. Tap a time to put your initials on it.` : 'Every time is taken. Gaps do open up, so check back, or ask at the chair.';
+      $('book-note').textContent = !cells.length ? (isToday ? 'No times left today.' : 'No times on this day.') : free ? `${free} open. Tap a time to put your initials on it.` : 'Every time is taken. Gaps do open up, so check back, or ask at the chair.';
     }
     if (asking) $('ask-h').textContent = `${picked}${isToday ? ' today' : ' on ' + niceDay(d.day)}`;
     $('yours').hidden = true; $('booked').hidden = !mine;
@@ -184,17 +205,17 @@
       $('bk-or').textContent = !price ? '' : payable ? 'or pay at the chair. Paid already? Show your payment screen when you sit down.' : `${price}, paid at the chair by card or phone.`;
     }
 
-    const later = (D.upcoming || []).filter(u => !d || u.day !== d.day);
+    const later = (D.upcoming || []).filter(u => !list.some(x => x.day === u.day));
     $('later').hidden = !later.length;
     $('later-list').replaceChildren(...later.map(u => { const li = document.createElement('li'); li.innerHTML = `<b>${niceDay(u.day)}</b> ${u.start} to ${u.end}`; return li; }));
-    if (!d && !later.length) $('state').textContent = 'No session days are set just now. Check back soon.';
+    if (!list.length && !later.length) $('state').textContent = 'No session days are set just now. Check back soon.';
   }
 
-  const why = { taken: 'That time has just been taken. Pick another.', past: 'That time has passed. Pick a later one.', initials: 'Type one to three letters.', limit: 'Those initials already have two times today.', day: 'That day is no longer open. Refresh the page.', time: 'That time is not available. Pick another.', venue: 'This link is not in use.' };
+  const why = { taken: 'That time has just been taken. Pick another.', past: 'That time has passed. Pick a later one.', initials: 'Type one to three letters.', limit: 'Those initials already have two times that day.', day: 'That day is no longer open. Refresh the page.', time: 'That time is not available. Pick another.', venue: 'This link is not in use.' };
   $('ask-go').onclick = async () => {
     const ini = $('ini').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); if (!ini) { $('ask-msg').textContent = why.initials; return; }
     $('ask-go').disabled = true; $('ask-msg').textContent = 'Saving…';
-    try { const r = await join(D.day.day, picked, ini);
+    try { const r = await join(d0().day, picked, ini);
       if (r.ok) { setMine({ day: r.day, time: r.time, ini }); asking = false; $('ini').value = ''; await refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
       else { $('ask-msg').textContent = why[r.why] || 'Could not save. Try again.'; if (r.why === 'taken' || r.why === 'past' || r.why === 'time' || r.why === 'day') { await refresh(); setTimeout(() => { asking = false; render(); }, 1500); } }
     } catch (_) { $('ask-msg').textContent = 'No connection. Try again in a moment.'; }

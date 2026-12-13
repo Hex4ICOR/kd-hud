@@ -297,7 +297,10 @@
       addDay: r => q(sb.from('sess_days').insert(r).select().single()),
       delDay: id => q(sb.from('sess_days').delete().eq('id', id)),
       addVenue: r => q(sb.from('sess_venues').insert(r).select().single()),
-      updVenue: (id, p) => q(sb.from('sess_venues').update(p).eq('id', id).select().single())
+      updVenue: (id, p) => q(sb.from('sess_venues').update(p).eq('id', id).select().single()),
+      weekly: () => q(sb.from('sess_weekly').select('*').order('weekday')),
+      addWeekly: r => q(sb.from('sess_weekly').insert(r).select().single()),
+      delWeekly: id => q(sb.from('sess_weekly').delete().eq('id', id))
     };
   }
   function demoDB() {
@@ -340,6 +343,18 @@
       venues.splice(0, venues.length, ...byId.values());
     }
     const rememberVenue = v => { if (practiceMac) store.set(practicePrefix + v.id, v); };
+    const weekly = [], skips = new Set();
+    const isoDow = d => (new Date(d + 'T12:00:00Z').getUTCDay() || 7);
+    const plusDays = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    function fill() {
+      const today = lon().day, booked = d => slots.some(s => s.day_id === d.id && s.status !== 'cancelled');
+      for (let k = days.length - 1; k >= 0; k--) { const d = days[k];
+        if (d.from_weekly && d.day > today && !booked(d) && !weekly.some(w => w.venue_id === d.venue_id && w.weekday === isoDow(d.day) && T(w.start_time) === T(d.start_time) && T(w.end_time) === T(d.end_time))) days.splice(k, 1); }
+      for (let n = 0; n <= 28; n++) { const day = plusDays(today, n);
+        weekly.filter(w => w.weekday === isoDow(day)).forEach(w => { if (!skips.has(w.venue_id + day) && !days.some(d => d.venue_id === w.venue_id && d.day === day))
+          days.push({ id: id(), venue_id: w.venue_id, day, start_time: w.start_time, end_time: w.end_time, from_weekly: true }); }); }
+      days.sort((a, b) => a.day.localeCompare(b.day));
+    }
     const ok = v => Promise.resolve(JSON.parse(JSON.stringify(v)));
     return {
       keepForReturn() {
@@ -352,15 +367,20 @@
         const s = Object.assign({ id: id(), status: 'waiting', screened: false, paid: false, started_at: null, ended_at: null }, r); slots.push(s); return ok(s); },
       updSlot: (i, p) => { const s = slots.find(x => x.id === i); Object.assign(s, p); return ok(s); },
       addDay: r => { const d = Object.assign({ id: id() }, r); days.push(d); return ok(d); },
-      delDay: i => { const k = days.findIndex(d => d.id === i); if (k >= 0) days.splice(k, 1); return ok(null); },
+      delDay: i => { const k = days.findIndex(d => d.id === i); if (k >= 0) { if (days[k].from_weekly) skips.add(days[k].venue_id + days[k].day); days.splice(k, 1); } return ok(null); },
       addVenue: r => { const v = Object.assign({ id: crypto.randomUUID(), session_min: 15, slot_min: 20, price_pence: 0, blurb: '', where_text: '', active: true }, r); venues.push(v); rememberVenue(v); return ok(v); },
-      updVenue: (i, p) => { const v = venues.find(x => x.id === i); Object.assign(v, p); rememberVenue(v); return ok(v); }
+      updVenue: (i, p) => { const v = venues.find(x => x.id === i); Object.assign(v, p); rememberVenue(v); return ok(v); },
+      // Weekly days: the same rule as the database, in memory (fill the next 28 days, skip removed dates).
+      weekly: () => ok(weekly),
+      addWeekly: r => { if (weekly.some(w => w.venue_id === r.venue_id && w.weekday === r.weekday)) return Promise.reject({ code: '23505' });
+        const w = Object.assign({ id: id() }, r); weekly.push(w); fill(); return ok(w); },
+      delWeekly: i => { const k = weekly.findIndex(w => w.id === i); if (k >= 0) weekly.splice(k, 1); fill(); return ok(null); }
     };
   }
   const DB = DEMO ? demoDB() : realDB();
 
   // ---- state ---------------------------------------------------------------
-  const S = { venues: [], days: [], dayId: null, slots: [], lastOk: 0, err: '', signedIn: false, today: lon().day };
+  const S = { venues: [], days: [], dayId: null, slots: [], lastOk: 0, err: '', signedIn: false, today: lon().day, weekly: [] };
   let outbox = DEMO ? [] : store.get('kd-sess-outbox', []);     // slot changes not yet saved
   const persistOutbox = () => { if (!DEMO) store.set('kd-sess-outbox', outbox); };
   const dayKey = PROMO_DEMO ? 'kd-sess-promo-demo-day' : DEMO ? 'kd-sess-demo-day' : 'kd-sess-day';
@@ -685,7 +705,15 @@
     const openedVenue = S.venues.find(v => v.id === venueId);
     const days = S.days.map(d => { const v = venueOf(d), on = d.id === S.dayId;
       return `<div class="line"><span>${esc(niceDay(d.day))} · ${esc(v ? v.name : '?')} <small>${T(d.start_time)}–${T(d.end_time)}${on ? ' · on the board now' : ''}</small></span>
-        <span>${d.day === L.day && !on ? `<button class="b-small" data-use="${esc(d.id)}">Use now</button> ` : ''}<button class="b-small" data-del="${esc(d.id)}">Remove</button></span></div>`; }).join('') || '<p class="k-sub">No days set yet.</p>';
+        <span>${d.day === L.day && !on ? `<button class="b-small" data-use="${esc(d.id)}">Use now</button> ` : ''}<button class="b-small" data-del="${esc(d.id)}">${d.from_weekly ? 'Skip this date' : 'Remove'}</button></span></div>`; }).join('') || '<p class="k-sub">No days set yet.</p>';
+    const DOW = ['', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
+    const weekly = S.weekly === null ? '<p class="k-sub">Weekly days are not switched on in the database yet.</p>'
+      : `${(S.weekly || []).map(w => { const v = S.venues.find(x => x.id === w.venue_id);
+          return `<div class="line"><span>${DOW[w.weekday]} · ${esc(v ? v.name : '?')} <small>${T(w.start_time)}–${T(w.end_time)}</small></span><button class="b-small" data-delweekly="${esc(w.id)}">Stop</button></div>`; }).join('') || '<p class="k-sub">No weekly days yet.</p>'}
+        <form id="weekly-form" style="display:grid;gap:10px"><div class="grid2"><label>Venue<select name="venue">${vopts}</select></label>
+          <label>Every<select name="weekday">${DOW.slice(1).map((n, i) => `<option value="${i + 1}"${i === 3 ? ' selected' : ''}>${n.slice(0, -1)}</option>`).join('')}</select></label>
+          <label>From<input name="start" type="time" step="300" value="10:00" required></label><label>Until<input name="end" type="time" step="300" value="14:00" required></label></div>
+          <button class="b-primary" type="submit">Add weekly day</button></form>`;
     const venues = S.venues.map(v => `<details class="box"${v === openedVenue ? ' open' : ''}><summary class="line"${v === openedVenue && msg ? ' aria-describedby="venue-feedback"' : ''}><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots</small></span></summary>
       <form data-venue="${esc(v.id)}" style="display:grid;gap:10px">
         ${v === openedVenue && msg ? `<p class="msg" id="venue-feedback" role="status">${esc(msg)}</p>` : ''}
@@ -706,6 +734,7 @@
         <form id="day-form" style="display:grid;gap:10px"><div class="grid2"><label>Venue<select name="venue">${vopts}</select></label><label>Date<input name="day" type="date" value="${L.day}" min="${L.day}" required></label>
           <label>From<input name="start" type="time" step="300" value="18:00" required></label><label>Until<input name="end" type="time" step="300" value="21:00" required></label></div>
           <button class="b-primary" type="submit">Add this day</button></form></div>
+      <div class="box"><h2>Weekly days</h2><p style="font-size:14px;opacity:.75">Each one adds that day every week, four weeks ahead, and the venue page can book them. To miss one date, use Skip this date above.</p>${weekly}</div>
       <h2 style="font-size:18px">Venues</h2>${venues}
       <form class="box" id="venue-form"><h2>Add a venue</h2><label>Name<input name="name" maxlength="100" required placeholder="Venue name"></label>
         ${knownFormOrigin() ? `<p>Wellbeing forms go to ${esc(knownFormOrigin())}</p>` : '<label>Private Mac form address (for wellbeing forms)<input name="mac_form" type="url" placeholder="https://…ts.net/kd/screen"></label>'}
@@ -719,7 +748,8 @@
       summary.scrollIntoView({ block: 'start' });
     }
   }
-  const openSetup = () => { renderSetup(); $('setup').classList.add('show'); };
+  async function loadWeekly() { try { S.weekly = await DB.weekly(); } catch (_) { S.weekly = null; } }
+  const openSetup = async () => { renderSetup(); $('setup').classList.add('show'); await loadWeekly(); renderSetup(); };
   function openLinkedVenue() {
     const id = new URLSearchParams(location.hash.slice(1)).get('venue');
     if (!id || !S.signedIn) return;
@@ -753,6 +783,7 @@
       if (t.dataset.del) { const d = S.days.find(x => x.id === t.dataset.del); const n = d && d.id === S.dayId ? live().length : 0;
         if (n && t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = `Remove and lose ${n} on the list?`; return; }
         await save(() => DB.delDay(t.dataset.del)); await poll(true); renderSetup('Day removed.'); }
+      if (t.dataset.delweekly) { await save(() => DB.delWeekly(t.dataset.delweekly)); await loadWeekly(); await poll(true); renderSetup('Weekly day stopped. Days already booked stay on the list.'); }
       if (t.dataset.use) { store.set(dayKey, { day: lon().day, id: t.dataset.use }); await poll(true); renderSetup('Board switched.'); }
       if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); t.textContent = 'Copied'; } catch (_) { t.textContent = 'Press and hold the link to copy'; } }
     } catch (err) { renderSetup('Could not save: ' + (err.message || 'check the connection')); }
@@ -766,6 +797,8 @@
     try {
       if (f.id === 'day-form') { if (v.end <= v.start) return renderSetup('Until must be later than From.');
         await save(() => DB.addDay({ venue_id: v.venue, day: v.day, start_time: v.start, end_time: v.end })); await poll(true); renderSetup('Day added.'); }
+      else if (f.id === 'weekly-form') { if (v.end <= v.start) return renderSetup('Until must be later than From.');
+        await save(() => DB.addWeekly({ venue_id: v.venue, weekday: +v.weekday, start_time: v.start, end_time: v.end })); await loadWeekly(); await poll(true); renderSetup('Weekly day added. The next four weeks are on the list.'); }
       else if (f.id === 'venue-form') { const slug = v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'venue';
         const origin = v.mac_form ? privateForm(v.mac_form.trim())?.origin : knownFormOrigin();
         if (v.mac_form && !origin) throw new Error('Enter the private Mac form address ending in /kd/screen.');
@@ -792,7 +825,7 @@
         await save(() => DB.updVenue(f.dataset.venue, { name: v.name.trim(), price_pence: Math.round((+v.price || 0) * 100), session_min: +v.session_min, slot_min: +v.slot_min,
           pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() })); await poll(true); renderSetup('Saved.', f.dataset.venue); }
     } catch (err) {
-      const msg = err && err.code === '23505' ? 'That already exists (same venue and date, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection');
+      const msg = err && err.code === '23505' ? 'That already exists (same venue and date, same weekday, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection');
       if (!venueError) return renderSetup(msg);
       showVenueError(venueError, msg);
     }
