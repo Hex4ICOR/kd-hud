@@ -91,6 +91,10 @@ How it stays live:
 - In Set-up, **Free tasters** lists the visits. It has the amount of the supplement for each one outside
   the SPT area, a ready-written email to confirm, and a way to cancel a visit or close a day. The box
   stays away until the taster tables exist.
+- **Email me each booking**, in the same box, makes a small script (`taster-mail.gs`) for Kenn's own Google account. Every
+  15 minutes it looks for new visits, sends Kenn an email for each one, and puts the trip in Kenn's calendar. A cancelled
+  visit leaves the calendar, and so does any visit after two years. The script carries a key that can only read the coming
+  visits. The database keeps that key's fingerprint, not the key, and a new script ends the old one's access.
 - With no session set for today the board offers "Start today's session" (venue, from, until).
 - Changes made on the iPad show at once and are queued if the connection drops, then sent when
   it returns. The footer says Live, Saving, or when it last updated.
@@ -101,14 +105,15 @@ What is and is not stored:
   yes/no ticks: screened and paid. Nothing else. No names, no contact details, no health or form
   content.
 - With a free taster: company, address, postcode, and one person's name, work email and, if they give it,
-  phone. Never who will be treated, and nothing about health. Deleted two years after the visit.
+  phone. Never who will be treated, and nothing about health. Deleted two years after the visit, here and in the calendar.
 - On its own: an email address, only from someone who ticks "Email me news and offers" on the venue
   page or the taster page. See "The email offer" below.
 - The tables are closed to everyone except the signed-in owner (row level security through
   `is_app_owner()`). The public pages can only call five functions on them: `sess_venues_public` (the
   ticked venues: names, days and how many times are free), `sess_public` (one venue's times taken and
   chair status, never initials), `sess_public_join` (add initials to a free time on an open day),
-  `taster_public` (the free times for a postcode) and `taster_book` (book one of them).
+  `taster_public` (the free times for a postcode) and `taster_book` (book one of them). A sixth, `taster_feed`, answers
+  only the key in Kenn's script.
 - The wellbeing form is still the Mac form in a frame (the venue's "Wellbeing form address"),
   with the same three words as above. "Paid" is set by Kenn's press-and-hold after seeing the
   customer's confirmation; the QR code is the venue's Stripe payment link.
@@ -159,5 +164,5 @@ for a moment.
 - All lengths and curves are at the top of `motion/screens.css`: 150 ms, 250 ms, and 420 ms for a
   whole panel. The device's Reduce Motion setting turns every move off.
 - Checks: `python3 tests/screen_motion.py` for the iPad, `python3 tests/booking_page.py` for the venue
-  page and the email offer, and `python3 tests/taster_page.py` for the taster page (Python Playwright,
-  sample data only).
+  page and the email offer, `python3 tests/taster_page.py` for the taster page, and `python3 tests/taster_mail.py` for the
+  script in Kenn's Google account (Python Playwright, sample data only).
