@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C1A18">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-180.png">
+<link rel="preload" href="fonts/Montserrat-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="book.css">
+<link rel="stylesheet" href="motion/screens.css">
+<title>KnuckleDown · Book a free taster</title>
+<meta property="og:title" content="KnuckleDown · Book a free taster">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://hex4icor.github.io/kd-hud/icon-512.png">
+<!--
+  Free taster at an office: book.knuckledown.app/taster, where knuckledown.app sends companies.
+  The office's postcode comes first, because the times depend on it. Kenn sets off from Glasgow city centre at 10:00 or
+  later and is back by 14:00, on Mondays and Fridays. The database works that out (taster_public) and takes the booking
+  (taster_book). Outside the SPT area a travel supplement applies, and Kenn agrees it by email for each booking.
+  The page gets free times only, never who has booked. It never asks who will be treated, or anything about health.
+  The website hands the postcode over after a #, so it is not sent to any server until the times are asked for.
+  Preview with sample data: taster.html?demo=1
+-->
+<style>
+  /* One thing at a time, as on the iPad. */
+  main[data-step="office"] > :not(.top, #h, #blurb, #facts, #office, footer), main[data-step="pick"] > :not(.top, #h, #book, footer),
+  main[data-step="ask"] > :not(.top, #ask), main[data-step="in"] > :not(.top, #booked) { display: none; }
+  .f { display: grid; gap: 6px; font-weight: 700; font-size: 15px; } .f small { color: var(--muted); font-weight: 500; font-size: 14px; }
+  .code { letter-spacing: .04em; }
+  /* While nobody is typing, the postcode in the field is this copy of it, which can travel. */
+  .typed { display: grid; } .typed > * { grid-area: 1 / 1; } .typed input::placeholder { color: var(--done); opacity: 1; }
+  .typed span { place-self: center; font-size: 34px; font-weight: 900; pointer-events: none; }
+  .typed:focus-within span { visibility: hidden; } .typed:not(:focus-within) input { color: transparent; }
+  .site { display: grid; gap: 2px; } .site b { justify-self: start; font-size: 26px; font-weight: 900; line-height: 1.2; } .site span { color: var(--muted); font-weight: 600; }
+  .extra { background: var(--next); color: var(--next-ink); border-radius: 12px; padding: 12px 14px; font-size: 15px; font-weight: 600; }
+  .whole { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main data-step="office">
+  <div class="top"><a class="kd" href="https://knuckledown.app">KnuckleDown</a><button class="ghost slim" id="b-office" type="button" hidden>Change office</button></div>
+  <section class="box" id="booked" aria-live="polite">
+    <div class="in">
+      <div><div class="tag" id="bk-tag"></div><h2>We arrive at</h2><div class="big" id="bk-time"></div><p id="bk-day"></p></div>
+      <svg class="k-tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" pathLength="1" transform="rotate(-90 32 32)"/><path d="M19 33l9 9 17-19" pathLength="1"/></svg>
+    </div>
+    <ol>
+      <li>We email you to confirm.</li>
+      <li>You keep a quiet corner free. We bring the chair and set it up.</li>
+      <li>Two people each do a quick wellbeing form, then sit down for 15 minutes.</li>
+    </ol>
+    <p class="extra" id="bk-extra">Your office is outside the SPT area. We email you the travel supplement to agree before we set off.</p>
+    <button class="ghost" id="bk-ics" type="button">Add to calendar</button>
+    <p id="bk-news" hidden></p>
+    <p>To change it, write to <a href="mailto:info@knuckledown.app">info@knuckledown.app</a>.</p>
+    <button class="ghost" id="bk-more" type="button">Book for another office</button>
+  </section>
+  <h1 id="h">Book a free taster</h1>
+  <p id="blurb">Seated acupressure for two of your team, at your own office. Fully clothed, no oils, and we bring the chair.</p>
+  <div class="facts" id="facts"><span class="fact">Free</span><span class="fact">2 people, 15 minutes each</span><span class="fact">Mondays and Fridays, 10:00 to 14:00</span></div>
+  <form class="box" id="office" novalidate>
+    <label for="pc"><h2>Your office postcode</h2></label>
+    <div class="typed"><input class="field ini code" id="pc" maxlength="10" autocapitalize="characters" autocomplete="postal-code" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="G2 1AL"><span class="code" id="pc-typed" data-fly="at" aria-hidden="true"></span></div>
+    <p>We set off from Glasgow city centre, so the times depend on how far away you are.</p>
+    <div class="msg" id="pc-msg" role="status"></div>
+    <button class="go" id="pc-go">Show me the times</button>
+  </form>
+  <section class="box" id="book">
+    <div class="site" id="site"></div>
+    <p class="extra" id="extra">Outside the Glasgow SPT area, so a travel supplement applies. The taster itself is free. We agree the amount with you before we set off.</p>
+    <h2 id="book-h"></h2>
+    <div class="days" id="days" role="group" aria-label="Pick a day"></div>
+    <div class="slots" id="slots" data-parts></div>
+    <p id="book-note"></p>
+  </section>
+  <form class="box" id="ask" novalidate>
+    <h2 class="q" id="ask-q"></h2>
+    <p id="ask-p"></p>
+    <p class="extra" id="ask-extra">A travel supplement applies outside the SPT area. We email you the amount to agree before we set off.</p>
+    <label class="f">Company<input class="field" name="company" maxlength="120" autocomplete="organization"></label>
+    <label class="f">Building and street<input class="field" name="address" maxlength="200" autocomplete="address-line1"></label>
+    <label class="f">Your name<input class="field" name="name" maxlength="120" autocomplete="name"></label>
+    <label class="f">Work email<input class="field" name="email" type="email" maxlength="254" autocomplete="email"></label>
+    <label class="f">Phone <input class="field" name="phone" type="tel" maxlength="40" autocomplete="tel" enterkeyhint="go"><small>Optional. For the day itself, if we cannot find the door.</small></label>
+    <label class="offer"><input type="checkbox" id="news-on"><span>Email me news and offers <small>Optional. From KnuckleDown, a trading name of Kenn Mann Massage and Bodywork Limited. Unsubscribe any time. We keep your address until you do, or for 2 years.</small></span></label>
+    <div class="msg" id="ask-msg" role="status"></div>
+    <button class="go" id="ask-go">Book the taster</button>
+    <button class="ghost" id="ask-back" type="button">Back to times</button>
+    <details class="mail"><summary>How we look after your details</summary> <p>KnuckleDown is a trading name of Kenn Mann Massage and Bodywork Limited. We use these details to arrange the visit and never pass them on. They are stored in London by Supabase, and deleted two years after the visit. To see them or have them deleted sooner, write to info@knuckledown.app. If you are unhappy with how we handle them, you can complain to the ICO at ico.org.uk.</p></details>
+  </form>
+  <footer>Allow an hour in all. That covers setting up, two sessions, and packing away.</footer>
+</main>
+
+<script src="sessions-config.js"></script>
+<script src="venues.js"></script>
+<script src="motion/stage.js"></script>
+<script src="motion/booking.js"></script>
+<script>
+(() => {
+  const { rpc, signUp, calendar, toMin, hm, esc, niceDay, lon } = window.KDVenues;
+  const $ = id => document.getElementById(id), main = document.querySelector('main');
+  const db = new URLSearchParams(location.search).get('demo') === '1' ? sample()
+    : { times: code => rpc('taster_public', { p_postcode: code }), book: x => rpc('taster_book', x) };
+  // Each step changes at once inside change(); motion/booking.js then plays the move, and may be missing.
+  const change = window.KDMotion?.change || (fn => fn());
+  const setHTML = (el, html) => { if (el.kdHtml !== html) { el.kdHtml = html; el.innerHTML = html; } };
+  // data-fly names a time or the office, so either can travel from one step to the next.
+  const flyTime = (day, time) => `<span data-fly="${day} ${time}">${time}</span>`, flyAt = at => `<b class="code" data-fly="at">${esc(at)}</b>`;
+
+  const tidy = text => { const m = /^([A-Z]{1,2}\d[\dA-Z]?)(\d[A-Z]{2})$/.exec(text.toUpperCase().replace(/[^A-Z0-9]/g, '')); return m ? m[1] + ' ' + m[2] : ''; };
+  const named = () => { try { return tidy(decodeURIComponent(location.hash.slice(1))); } catch (_) { return ''; } };
+  const kept = () => { try { const m = JSON.parse(localStorage.getItem('kd-taster')); return m && m.day >= lon().today ? m : null; } catch (_) { return null; } };
+  // at: the office on screen, as a postcode. D: its times. pick: the time being asked about. mine: the visit booked from here.
+  let at = named(), D = null, sel = null, pick = null, seat = 0, mine = kept(), news = '';
+
+  function render() {
+    const step = main.dataset.step = pick ? 'ask' : at ? 'pick' : mine ? 'in' : 'office', d = D?.days.find(x => x.day === sel) || D?.days[0];
+    main.dataset.day = sel = d?.day || '';
+    $('b-office').hidden = step !== 'pick';
+    if (at) {
+      setHTML($('site'), `${flyAt(at)}<span>${D ? `About ${D.minutes} minutes from the city centre` : 'Finding your times…'}</span>`);
+      $('extra').hidden = $('ask-extra').hidden = !D || D.spt;
+      $('book-h').textContent = !D ? '' : d ? 'Pick a day, then a time' : 'Every Monday and Friday is taken';
+      $('book-h').hidden = !D; $('days').hidden = !d;
+      setHTML($('days'), (D?.days || []).map(x => `<button type="button" data-day="${x.day}">${new Date(x.day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}<small>${x.times.length} time${x.times.length === 1 ? '' : 's'}</small></button>`).join(''));
+      for (const b of $('days').children) b.setAttribute('aria-pressed', b.dataset.day === sel);
+      setHTML($('slots'), (d?.times || []).map(t => `<button type="button" data-t="${t}">${flyTime(d.day, t)}<small>to ${hm(toMin(t) + D.visit_min)}</small></button>`).join(''));
+      $('slots').dataset.day = sel;
+      setHTML($('book-note'), !D ? '' : d ? 'Tap the time we should arrive.' : 'We open four weeks at a time. Write to <a href="mailto:info@knuckledown.app">info@knuckledown.app</a> and we will find a day.');
+    }
+    if (pick) {
+      setHTML($('ask-q'), `${flyTime(pick.day, pick.time)}<span>, <span class="whole">${niceDay(pick.day)}</span></span>`);
+      setHTML($('ask-p'), `<span>We come to </span>${flyAt(at)}<span> and need about an hour in all.</span>`);
+    }
+    if (mine) {
+      $('bk-tag').textContent = mine.company + ' · free taster';
+      setHTML($('bk-time'), flyTime(mine.day, mine.time));
+      setHTML($('bk-day'), `<span>${niceDay(mine.day)}, ${esc(mine.address)}, </span>${flyAt(mine.at)}`);
+      $('bk-extra').hidden = mine.spt;
+      $('bk-news').hidden = !news; $('bk-news').textContent = news;
+    }
+  }
+
+  const write = 'Write to info@knuckledown.app';
+  const why = { postcode: 'Type the full postcode, like G2 1AL.', far: `That is too far to get there and back between 10:00 and 14:00. ${write} and we will see what we can do.`,
+    company: 'Type your company name.', address: 'Type the building and street.', name: 'Type your name.', email: 'Check the email address.', phone: 'Check the phone number.',
+    taken: 'That time has just been taken. Pick another.', limit: `That email address already has a taster booked. ${write} to change it.`, busy: `A lot of people are booking just now. Try again in an hour, or write to info@knuckledown.app.`, off: 'No connection. Try again in a moment.' };
+  const link = to => location.pathname + location.search + (to && '#' + encodeURIComponent(to));
+  const typed = text => { $('pc').value = text; $('pc').oninput(); };
+  $('pc').oninput = $('pc').onblur = () => { $('pc-typed').textContent = $('pc').value.toUpperCase(); };
+
+  // ---- the office, then its times ---------------------------------------------
+  // Asks for the times of an office. Back to the question when it is too far away or not a postcode.
+  async function find(to, first) {
+    let got; try { got = await db.times(to); } catch (_) { got = { why: 'off' }; }
+    if (!first && at !== to) return;                                             // they have moved on
+    if (!got.ok && at && D && got.why === 'off') return;                         // keep the times already on screen
+    const show = () => { at = got.ok ? to : ''; D = got.ok ? got : null; if (!got.ok) { typed(to); $('pc-msg').textContent = why[got.why] || why.off; } render(); };
+    D && got.ok && !first ? show() : change(show);
+    if (!got.ok) history.replaceState(history.state, '', link(''));
+    return got.ok;
+  }
+  $('office').onsubmit = async e => {
+    e.preventDefault();
+    const to = tidy($('pc').value); $('pc-msg').textContent = to ? '' : why.postcode;
+    if (!to) return $('pc').focus();
+    typed(to); $('pc-go').disabled = true; $('pc-go').textContent = 'Finding your times…'; $('pc').blur();
+    if (await find(to, true)) { history.pushState({ asked: true }, '', link(to)); scrollTo(0, 0); }
+    $('pc-go').disabled = false; $('pc-go').textContent = 'Show me the times';
+  };
+  const go = to => { change(() => { at = to; D = pick = null; typed(to || $('pc').value); $('pc-msg').textContent = ''; render(); scrollTo(0, 0); }); if (to) find(to); };
+  $('b-office').onclick = () => { if (history.state?.asked) return history.back(); history.replaceState(null, '', link('')); go(''); };
+  addEventListener('popstate', () => { if (named() !== at) go(named()); });
+
+  // ---- a time, then the details -------------------------------------------------
+  $('days').onclick = e => { const b = e.target.closest('button'); if (b) change(() => { sel = b.dataset.day; render(); b.scrollIntoView({ inline: 'center', block: 'nearest' }); }); };
+  $('slots').onclick = e => { const b = e.target.closest('button'); if (b) change(() => { seat = scrollY; pick = { day: sel, time: b.dataset.t }; $('ask-msg').textContent = ''; render(); scrollTo(0, 0); }); };
+  const backToTimes = () => change(() => { pick = null; render(); scrollTo(0, seat); });
+  $('ask-back').onclick = backToTimes;
+  $('ask').onsubmit = async e => {
+    e.preventDefault();
+    const f = $('ask').elements, asked = pick, to = at, x = Object.fromEntries(['company', 'address', 'name', 'email', 'phone'].map(k => [k, f[k].value.trim()]));
+    const tell = k => { $('ask-msg').textContent = why[k] || 'Could not save. Try again.'; f[k]?.focus?.(); };
+    const missing = ['company', 'address', 'name'].find(k => !x[k]) || (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email) && 'email');
+    if (missing) return tell(missing);
+    $('ask-go').disabled = true; $('ask-msg').textContent = 'Booking…';
+    try {
+      const r = await db.book({ p_postcode: to, p_day: asked.day, p_time: asked.time, p_company: x.company, p_address: x.address, p_name: x.name, p_email: x.email, p_phone: x.phone });
+      if (r.ok) {
+        const words = $('news-on').checked && $('news-on').parentElement.textContent.replace(/\s+/g, ' ').trim();
+        mine = { ...asked, at: to, company: x.company, address: x.address, spt: D.spt };
+        try { localStorage.setItem('kd-taster', JSON.stringify(mine)); } catch (_) {}
+        history.replaceState(null, '', link(''));
+        change(() => { at = ''; D = pick = null; news = words ? 'Saving your email…' : ''; $('ask').reset(); typed(''); render(); scrollTo(0, 0); });
+        if (words) signUp(x.email, words, 'taster-page', to).then(() => `News and offers will go to ${x.email}.`, () => 'Your email did not save for news, so we will not send any. Your booking is safe.').then(text => { news = text; render(); });
+      } else { tell(r.why); if (r.why === 'taken') { await find(to); setTimeout(() => { if (pick === asked) backToTimes(); }, 1500); } }
+    } catch (_) { tell('off'); }
+    finally { $('ask-go').disabled = false; }
+  };
+  $('bk-ics').onclick = () => calendar({ id: 'taster', day: mine.day, time: mine.time, minutes: 60, title: 'KnuckleDown free taster', where: mine.address + ', ' + mine.at,
+    note: 'We bring the chair. Please keep a quiet corner free, and two people for 15 minutes each.', ahead: 60 });
+  $('bk-more').onclick = () => change(() => { mine = null; news = ''; render(); scrollTo(0, 0); });
+
+  // Made-up distances for ?demo=1, with the real hours and gaps. Closed over Christmas and New Year.
+  function sample() {
+    const far = { G: [20, true], PA: [40, true], ML: [45, true], KA: [70, true], FK: [60, false], EH: [75, false] }, gone = new Set();
+    return {
+      times: async code => { const [minutes, spt] = far[/^[A-Z]+/.exec(code)[0]] || [], days = []; if (!minutes) return { ok: false, why: 'far' };
+        for (let n = 2; n <= 28; n++) { const d = new Date(lon().today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+          const day = d.toISOString().slice(0, 10), times = []; if (![1, 5].includes(d.getUTCDay()) || /-12-2[5-8]$|-01-0[1-4]$/.test(day)) continue;
+          for (let m = 600 + Math.ceil(minutes / 15) * 15; m + 60 + minutes <= 840; m += 30) if (!gone.has(day + hm(m))) times.push(hm(m));
+          if (times.length) days.push({ day, times }); }
+        return { ok: true, postcode: code, minutes, spt, visit_min: 60, days }; },
+      book: async x => gone.has(x.p_day + x.p_time) ? { ok: false, why: 'taken' } : (gone.add(x.p_day + x.p_time), { ok: true })
+    };
+  }
+
+  typed(at); render(); if (at) find(at);
+  setInterval(() => { if (!document.hidden && at && !pick) find(at); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && at && !pick) find(at); });
+})();
+</script>
+</body>
+</html>
