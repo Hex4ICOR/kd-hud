@@ -51,7 +51,8 @@ and stays as the fallback.
   an hour at their own office. Sample: `taster.html?demo=1`.
 - **book.knuckledown.app** is the same page, served from the
   [kd-book](https://github.com/Hex4ICOR/kd-book) repository. After changing `v.html`, `taster.html` or a
-  file they load (`look.css`, `book.css`, `venues.js`, `fonts/`, `motion/`), copy it there as its README says.
+  file they load (`look.css`, `book.css`, `venues.js`, `fonts/`, `motion/`), run `python3 stamp.py`, then copy them there
+  as its README says. The stamp gives a visitor the exact files the page was tested with, however recently they called.
 
 ### Idle promo
 

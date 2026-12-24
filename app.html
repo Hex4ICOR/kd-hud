@@ -827,7 +827,7 @@
   }
   $('b-setup').onclick = openSetup; $('setup-close').onclick = () => change(() => $('setup').classList.remove('show'));
   $('setup-body').addEventListener('click', async e => {
-    const link = e.target.closest('a.venue-connect');
+    const link = e.target.closest('form a.venue-connect');
     if (link && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
       const form = link.closest('form');
       if ([...form.elements].some(field => field.name && (field.value !== field.defaultValue || field.checked !== field.defaultChecked))) {
