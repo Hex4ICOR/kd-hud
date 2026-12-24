@@ -228,23 +228,25 @@ VISIT = {"id": "visit", "day": "2026-12-14", "start_time": "11:00:00", "travel_m
 # The iPad's database with the taster tables in it: it keeps what it is sent.
 TABLES = booking.states.FIXTURE + """
 (() => {
-  fixture.tasters = [%s]; fixture.closed = [{ day: '2026-12-25' }]; fixture.wrote = [];
-  const make = supabase.createClient;
+  fixture.tasters = [%s]; fixture.closed = [{ day: '2026-12-25' }]; fixture.wrote = []; fixture.script = null;
+  const make = supabase.createClient, rows = { taster_off: () => fixture.closed, taster_visits: () => fixture.tasters.filter(v => v.status === 'booked'), taster_script: () => fixture.script };
   supabase.createClient = () => { const old = make(), { from } = old; old.from = table => { if (!table.startsWith('taster_') || fixture.missing) return from(table);
-    let row = null; const q = { then(done) { done({ data: structuredClone(table === 'taster_off' ? fixture.closed : fixture.tasters.filter(v => v.status === 'booked')), error: null }); } };
-    for (const step of ['select', 'gte', 'order', 'limit', 'single', 'delete']) q[step] = () => q;
+    let row = null; const q = { then(done) { done({ data: structuredClone(rows[table]()), error: null }); } };
+    for (const step of ['select', 'gte', 'order', 'limit', 'single', 'maybeSingle', 'delete']) q[step] = () => q;
     q.update = x => { row = x; return q; }; q.eq = (column, value) => { if (row) { fixture.wrote.push([table, value, row]); Object.assign(fixture.tasters.find(v => v.id === value), row); } else if (column === 'day') fixture.closed = []; return q; };
     q.upsert = (x, how) => { fixture.wrote.push([table, how.ignoreDuplicates, x]); fixture.closed.push(x); return q; };
-    return q; }; return old; };
+    return q; };
+    old.rpc = async name => { fixture.wrote.push([name]); fixture.script = { made_at: new Date().toISOString(), used_at: null }; return { data: 'fresh-key', error: null }; }; return old; };
 })();""" % json.dumps(VISIT)
 
 
 class TastersInSetUp(motion.Moves):
     missing = False
+    script = None
 
     def serve(self, route):
         if route.request.url.endswith("/vendor/supabase.js"):
-            return route.fulfill(body=TABLES + f"fixture.missing = {json.dumps(self.missing)};", content_type="application/javascript")
+            return route.fulfill(body=TABLES + f"fixture.missing = {json.dumps(self.missing)}; fixture.script = {json.dumps(self.script)};", content_type="application/javascript")
         super().serve(route)
 
     def set_up(self):
@@ -270,6 +272,40 @@ class TastersInSetUp(motion.Moves):
         email.click()
         self.page.wait_for_timeout(100)          # long enough for a fault in the page to be heard
         expect(box).to_be_visible()
+
+    def test_the_email_script_comes_with_a_fresh_key(self):
+        box = self.set_up().locator("#script")
+        expect(box).to_contain_text("Email me each booking not set up yet")
+        box.get_by_role("button", name="Make my script").click()
+        expect(box).to_contain_text("made, not started yet")
+        expect(box.get_by_role("link", name="script.new")).to_have_attribute("href", "https://script.new")
+        script = box.get_by_role("textbox", name="The script").input_value()
+        for says in ("const ADDRESS = 'https://wntqcuyylhoccgycakqi.supabase.co';", "const PUBLIC_KEY = 'sb_publishable_", "const MY_KEY = 'fresh-key';", "function start() {"):
+            self.assertIn(says, script)
+        self.assertNotIn("{{", script)
+        self.page.evaluate("navigator.clipboard.writeText = async text => { fixture.copied = text; }")
+        box.get_by_role("button", name="Copy the script").click()
+        expect(box.get_by_role("button", name="Copied")).to_be_visible()
+        self.assertEqual(self.page.evaluate("fixture.copied"), script)
+        self.press("#setup-close")
+        self.press("#b-setup")
+        expect(box.get_by_role("textbox", name="The script")).to_have_count(0)          # the key is not kept on the page
+
+    def test_set_up_says_when_the_script_last_looked_and_a_new_one_takes_two_presses(self):
+        self.script = {"made_at": "2026-12-07T09:00:00Z", "used_at": "2026-12-09T11:50:00Z"}
+        box = self.set_up().locator("#script")
+        expect(box).to_contain_text("working, last looked Wed 9 Dec, 11:50")
+        self.page.evaluate("fixture.script.used_at = '2026-12-09T10:50:00Z'")
+        self.press("#setup-close")
+        self.press("#b-setup")
+        expect(box).to_contain_text("not working since Wed 9 Dec, 10:50")
+        again = box.locator("[data-script]")
+        again.click()
+        expect(again).to_have_text("Make one? The old one stops.")
+        self.assertEqual(self.page.evaluate("fixture.wrote"), [])
+        again.click()
+        expect(box).to_contain_text("made, not started yet")
+        self.assertEqual(self.page.evaluate("fixture.wrote"), [["taster_script_key"]])
 
     def test_a_visit_is_cancelled_only_on_the_second_press(self):
         box = self.set_up()
