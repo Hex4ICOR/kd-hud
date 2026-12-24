@@ -43,9 +43,13 @@ and stays as the fallback.
   Sign in once with the KnuckleDown database login; it stays signed in.
   Sample data, no sign-in: `app.html?demo=1`.
 - **Venue page:** `https://hex4icor.github.io/kd-hud/v.html?v=<venue>` (for example `?v=tca`).
-  This is the link a venue forwards. It shows what the session is, which times are free or taken,
-  and whether the chair is busy and for about how long. People add initials to a free time.
-  Sample: `v.html?demo=1`.
+  This is the link a venue forwards. It shows what the session is, which times are open or taken,
+  and whether the chair is busy and for about how long. People pick a time, add their initials,
+  and are on the list; then they can pay online or at the chair. With no venue in the link, people
+  pick one first. Sample: `v.html?demo=1`.
+- **book.knuckledown.app** is the same page, served from the
+  [kd-book](https://github.com/Hex4ICOR/kd-book) repository. After changing `v.html` or a file it
+  loads (`look.css`, `venues.js`, `fonts/`, `motion/`), copy it there as its README says.
 
 ### Idle promo
 
@@ -81,18 +85,30 @@ How it stays live:
   `sess_days`, `sess_slots`). "Today" is always worked out in Glasgow time on each refresh, so the
   board and the venue page never show an earlier day. The board refreshes every 5 seconds, the
   venue page every 10.
+- **Weekly days:** in Set-up, "Weekly days" adds a venue's day every week (for example Thursdays
+  10:00 to 14:00). The database keeps the next four weeks of those days on the list (`sess_weekly`,
+  topped up nightly). "Skip this date" on one of them removes that date and it is not added back.
+  Days that already have bookings are never removed or moved by a rule change.
+- The venue page lets people pick any session day in the next four weeks, then a free time.
 - A day is a venue, a date and a from/until time. Free slots are worked out from those and the
   venue's slot length; only taken slots are stored. Change any of it in Set-up on the iPad.
+- **Show on the website:** in Set-up, each venue has this box. Ticked venues are the ones people can
+  pick on book.knuckledown.app and knuckledown.app, soonest day first. A new venue starts unticked,
+  and its own link works either way.
 - With no session set for today the board offers "Start today's session" (venue, from, until).
 - Changes made on the iPad show at once and are queued if the connection drops, then sent when
   it returns. The footer says Live, Saving, or when it last updated.
 
 What is and is not stored:
 
-- Initials, slot time, status (waiting, in the chair, done, no-show), and two yes/no ticks:
-  screened and paid. Nothing else. No names, no contact details, no health or form content.
+- With a booking: initials, slot time, status (waiting, in the chair, done, no-show), and two
+  yes/no ticks: screened and paid. Nothing else. No names, no contact details, no health or form
+  content.
+- On its own: an email address, only from someone who ticks "Email me news and offers" on the venue
+  page. See "The email offer" below.
 - The tables are closed to everyone except the signed-in owner (row level security through
-  `is_app_owner()`). The venue page can only call two functions: `sess_public` (times taken and
+  `is_app_owner()`). The public pages can only call three functions on them: `sess_venues_public` (the
+  ticked venues: names, days and how many times are free), `sess_public` (one venue's times taken and
   chair status, never initials) and `sess_public_join` (add initials to a free time on an open day).
 - The wellbeing form is still the Mac form in a frame (the venue's "Wellbeing form address"),
   with the same three words as above. "Paid" is set by Kenn's press-and-hold after seeing the
@@ -100,9 +116,47 @@ What is and is not stored:
 - `sessions-config.js` holds the project address and the publishable key. That key is meant to be
   public; it gives no access to the tables.
 
+### The email offer
+
+The question step of the venue page offers news and offers by email. The box starts unticked, and a
+booking never needs it or waits for it.
+
+- Only a ticked box sends anything. After the booking is saved, the address goes to KnuckleDown's
+  sign-up list (the `snn-signup` function and its `taster_signups` table, also used by
+  knuckledown.app) with the words shown beside the box, `booking-page` and the venue. No initials
+  and no slot time go with it. Nothing links it to the booking, apart from the two being saved
+  seconds apart.
+- If it does not save, the page says so and the booking stands.
+- That function answers only the web addresses in its `ALLOWED` list. A new address for this page
+  has to be added there before the offer can work on it.
+- An address goes when its owner unsubscribes, or after two years.
+- Change the words only with care: they are the record of what people agreed to.
+
 `vendor/` holds pinned copies of supabase-js 2.45.4 and qrcode-generator 1.4.4 so the app does
 not depend on a CDN on the day.
 
 In Sessions **Set-up**, adding a venue reuses the private Mac form address from your existing venues. If the Mac address is new or ambiguous, enter it once. Open **Connect this venue on the Mac** and confirm. The first saved form creates a secure folder named for the permanent venue ID. Renaming the venue keeps that folder. An existing venue with no form can be connected by entering the Mac form address in its settings.
 
 After the wellbeing form says **Saved**, tap **Back to Sessions board** to return to treatment. The booking keeps its place and payment status. **Next client** continues the sign-in or payment flow when the form is inside Sessions, and opens a fresh form when the form is on its own.
+
+### Screen changes
+
+A screen grows out of what you tapped and goes back into it. The panels are places and the
+initials are people: **Finish** shrinks the timer into NOW while the next person's initials move
+from the bar into NEXT, and a client's chosen time travels with them through sign-in. The venue page
+moves the same way: a venue opens into its own page, and the chosen time goes from the list to the
+question to "You're in". A booking made there comes into the iPad's open list from the side, lit up
+for a moment.
+
+- `app.html` and `v.html` change everything first, in one go, inside `change(...)`.
+  `motion/screens.js` (the iPad) or `motion/booking.js` (the venue page) then compares before and
+  after and plays the move over the top, so a tap, a save or the timer never waits for one. If the
+  `motion/` files are missing, both pages work the same with instant changes.
+- `motion/stage.js` holds what the two share: pictures of the old screen, and moves that tidy up
+  after themselves.
+- `data-fly="who:<slot id>"` marks something that may travel. The same value before and after means
+  the same person or time. `data-parts` marks a place whose parts come in one by one.
+- All lengths and curves are at the top of `motion/screens.css`: 150 ms, 250 ms, and 420 ms for a
+  whole panel. The device's Reduce Motion setting turns every move off.
+- Checks: `python3 tests/screen_motion.py` for the iPad and `python3 tests/booking_page.py` for the
+  venue page and the email offer (Python Playwright, sample data only).

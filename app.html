@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#1C1A18">
 <link rel="manifest" href="sessions.webmanifest">
 <link rel="stylesheet" href="promo/traverse-poster.css">
+<link rel="stylesheet" href="motion/screens.css">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <title>KnuckleDown Sessions</title>
@@ -31,7 +32,7 @@
   body {
     background: var(--bg); color: var(--ink);
     font-family: Montserrat, -apple-system, "Segoe UI", Roboto, sans-serif;
-    display: grid; grid-template-rows: auto 1fr auto; height: 100dvh;
+    display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); height: 100dvh;
     padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
              max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     gap: 14px; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
@@ -69,7 +70,7 @@
   .banner.show { display: block; }
   body.stale main { opacity: .45; filter: grayscale(.6); }
 
-  #session { display: none; grid-template-rows: auto 1fr auto auto; gap: 14px; min-height: 0; }
+  #session { display: none; grid-template: auto 1fr auto auto / minmax(0, 1fr); gap: 14px; min-height: 0; }
   body.in-session main { display: none; } body.in-session #session { display: grid; }
   body.no-day main, body.no-day #session { display: none; }
   #noday { display: none; align-content: center; justify-items: center; gap: 16px; text-align: center; overflow: auto; }
@@ -77,11 +78,11 @@
   .s-who { display: flex; align-items: baseline; gap: 18px; font-weight: 800; color: var(--muted); font-size: clamp(18px, 3vw, 30px); }
   .s-who b { color: var(--ink); font-size: clamp(28px, 6vw, 64px); font-weight: 900; }
   .timer { display: flex; align-items: center; justify-content: center; border-radius: 22px; background: var(--now); color: var(--now-ink);
-           font-weight: 900; font-variant-numeric: tabular-nums; font-size: clamp(90px, 26vw, 320px); line-height: 1; min-height: 0; }
+           font-weight: 900; font-variant-numeric: tabular-nums; font-size: min(clamp(90px, 26vw, 320px), max(60px, calc((100dvh - 430px) * 1.35))); line-height: 1; min-height: 0; }
   .timer.soon { background: #8A5A12; }
   .timer.over { background: var(--panel); color: var(--next-ink); flex-direction: column; font-size: clamp(36px, 9vw, 110px); gap: 10px; text-align: center; }
   .timer.over small { font-size: .4em; color: var(--muted); font-weight: 700; }
-  .s-next { background: var(--next); color: var(--next-ink); border-radius: 18px; padding: 14px 20px; display: flex; gap: 18px; align-items: baseline; font-weight: 800; font-size: clamp(18px, 3vw, 30px); cursor: pointer; }
+  .s-next { background: var(--next); color: var(--next-ink); border-radius: 18px; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 0 18px; align-items: baseline; font-weight: 800; font-size: clamp(18px, 3vw, 30px); cursor: pointer; }
   .s-next b { font-size: 1.5em; font-weight: 900; }
   .actions { display: flex; gap: 12px; flex-wrap: wrap; }
   button { font: inherit; font-weight: 800; border: 0; border-radius: 14px; padding: 16px 22px; font-size: clamp(16px, 2.4vw, 22px); cursor: pointer; color: var(--ink); background: var(--panel); }
@@ -104,7 +105,7 @@
   .layer { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: none; flex-direction: column;
     padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); gap: 14px; }
   .layer.show { display: flex; }
-  .layer .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .layer .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
   .layer h1 { font-size: clamp(20px, 3.4vw, 30px); font-weight: 900; }
   .scroll { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: grid; gap: 14px; align-content: start; }
   .kd { color: var(--now); font-weight: 900; font-size: clamp(22px, 4vw, 36px); letter-spacing: .04em; }
@@ -121,12 +122,12 @@
   .row .s { margin-left: auto; color: var(--muted); font-size: .8em; font-weight: 700; text-align: right; }
   .row.free { background: transparent; border: 1px dashed #3A3632; color: var(--muted); }
   .row.past { opacity: .45; }
-  .row.is-now { outline: 3px solid var(--now); }
+  .row.is-now { outline: 3px solid var(--now); outline-offset: -3px; }
   .row.is-done .w, .row.is-noshow .w { color: var(--done); }
 
   /* kiosk: what the client sees */
   #kiosk { z-index: 20; }
-  .k-mid { flex: 1; min-height: 0; display: grid; gap: 18px; align-content: center; justify-items: center; text-align: center; overflow: auto; }
+  .k-mid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: center; justify-items: center; text-align: center; overflow: auto; }
   .k-big { font-weight: 900; font-size: clamp(26px, 5vw, 48px); line-height: 1.1; text-wrap: balance; }
   .k-sub { color: var(--muted); font-size: clamp(15px, 2.4vw, 22px); max-width: 32em; }
   .k-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; width: 100%; max-width: 760px; }
@@ -134,10 +135,11 @@
   .k-slot small { display: block; font-size: .5em; font-weight: 700; color: var(--muted); }
   .k-slot.x { background: transparent; border: 1px dashed #3A3632; color: var(--done); }
   .k-slot.pick { background: var(--now); color: #fff; } .k-slot.pick small { color: #fff; }
-  #k-ini { text-align: center; font-weight: 900; font-size: clamp(40px, 8vw, 72px); letter-spacing: .1em; width: 5em; text-transform: uppercase; }
+  .k-ini { text-align: center; font-weight: 900; font-size: clamp(40px, 8vw, 72px); letter-spacing: .1em; width: 5em; text-transform: uppercase; }
   .qr { background: #fff; border-radius: 16px; padding: 16px; width: min(46vh, 70vw); }
   .qr svg { display: block; width: 100%; height: auto; }
   .price { font-weight: 900; font-size: clamp(36px, 7vw, 64px); }
+  .k-tick { width: clamp(72px, 12vw, 112px); fill: none; stroke: var(--ok); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
   .price small { font-size: .45em; color: var(--muted); font-weight: 700; }
 
   #form-view { z-index: 25; padding: 0; gap: 0; }
@@ -152,6 +154,8 @@
   .box h2 { font-size: 18px; font-weight: 800; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
   label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .listed { display: flex; align-items: center; gap: 14px; min-height: 44px; color: var(--ink); font-size: 15px; }
+  .listed input { flex: none; width: 28px; height: 28px; accent-color: var(--now); } .listed small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 700; }
   .line small { color: var(--muted); font-weight: 500; }
   .link { color: var(--next-ink); word-break: break-all; font-size: 14px; -webkit-user-select: text; user-select: text; }
@@ -175,7 +179,7 @@
 </main>
 
 <section id="session">
-  <div class="s-who">IN THE CHAIR <b id="s-who"></b><span id="s-slot"></span></div>
+  <div class="s-who"><span>IN THE CHAIR</span> <b id="s-who"></b><span id="s-slot"></span></div>
   <div class="timer" id="timer">15:00</div>
   <div class="s-next" id="s-next"></div>
   <div class="actions"><button class="b-ghost" id="b-undo">Undo start</button><button class="b-primary" id="b-finish">Finish · show next</button></div>
@@ -222,7 +226,7 @@
 <!-- client sign-in -->
 <div class="layer" id="kiosk">
   <div class="top"><div class="kd">KnuckleDown</div><button class="hold" id="k-hold">Kenn: press and hold to return</button></div>
-  <div class="k-mid" id="k-mid"></div>
+  <div class="k-mid" id="k-mid" data-parts></div>
 </div>
 
 <!-- wellbeing form, framed from the Mac -->
@@ -283,6 +287,8 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="promo/traverse-poster.js"></script>
+<script src="motion/stage.js"></script>
+<script src="motion/screens.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -299,6 +305,10 @@
   // "Now" is always Glasgow time, whatever the device thinks.
   function lon() { const p = {}; fmtParts.formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute, hm: `${p.hour}:${p.minute}` }; }
   const niceDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  // Screens change at once inside change(); motion/screens.js then plays the move, and may be missing.
+  const change = window.KDMotion?.change || (fn => fn());
+  // Write only what is new, so a tap that straddles the one-second refresh keeps its target.
+  const setHTML = (el, html) => { if (el.kdHtml !== html) { el.kdHtml = html; el.innerHTML = html; } };
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
 
   // ---- data: the real database, or an in-memory sample for ?demo=1 --------
@@ -317,13 +327,16 @@
       addDay: r => q(sb.from('sess_days').insert(r).select().single()),
       delDay: id => q(sb.from('sess_days').delete().eq('id', id)),
       addVenue: r => q(sb.from('sess_venues').insert(r).select().single()),
-      updVenue: (id, p) => q(sb.from('sess_venues').update(p).eq('id', id).select().single())
+      updVenue: (id, p) => q(sb.from('sess_venues').update(p).eq('id', id).select().single()),
+      weekly: () => q(sb.from('sess_weekly').select('*').order('weekday')),
+      addWeekly: r => q(sb.from('sess_weekly').insert(r).select().single()),
+      delWeekly: id => q(sb.from('sess_weekly').delete().eq('id', id))
     };
   }
   function demoDB() {
     let n = 0; const id = () => 'demo-' + (++n);
     const L = lon(), start = Math.max(0, Math.floor((L.min - 40) / 20) * 20);
-    const venues = [{ id: 'v1', slug: 'demo', name: 'Demo venue', blurb: 'Sample', where_text: '', price_pence: 1500, pay_url: 'https://example.com/pay', form_url: null, session_min: 15, slot_min: 20, active: true }];
+    const venues = [{ id: 'v1', slug: 'demo', name: 'Demo venue', blurb: 'Sample', where_text: '', price_pence: 1500, pay_url: 'https://example.com/pay', form_url: null, session_min: 15, slot_min: 20, active: true, listed: true }];
     const seedAddress = venues[0].form_url;
     const practiceMac = privateForm(seedAddress);
     const days = [{ id: 'd1', venue_id: 'v1', day: L.day, start_time: hm(start) + ':00', end_time: hm(Math.min(start + 240, 1439)) + ':00' }];
@@ -360,6 +373,18 @@
       venues.splice(0, venues.length, ...byId.values());
     }
     const rememberVenue = v => { if (practiceMac) store.set(practicePrefix + v.id, v); };
+    const weekly = [], skips = new Set();
+    const isoDow = d => (new Date(d + 'T12:00:00Z').getUTCDay() || 7);
+    const plusDays = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    function fill() {
+      const today = lon().day, booked = d => slots.some(s => s.day_id === d.id && s.status !== 'cancelled');
+      for (let k = days.length - 1; k >= 0; k--) { const d = days[k];
+        if (d.from_weekly && d.day > today && !booked(d) && !weekly.some(w => w.venue_id === d.venue_id && w.weekday === isoDow(d.day) && T(w.start_time) === T(d.start_time) && T(w.end_time) === T(d.end_time))) days.splice(k, 1); }
+      for (let n = 0; n <= 28; n++) { const day = plusDays(today, n);
+        weekly.filter(w => w.weekday === isoDow(day)).forEach(w => { if (!skips.has(w.venue_id + day) && !days.some(d => d.venue_id === w.venue_id && d.day === day))
+          days.push({ id: id(), venue_id: w.venue_id, day, start_time: w.start_time, end_time: w.end_time, from_weekly: true }); }); }
+      days.sort((a, b) => a.day.localeCompare(b.day));
+    }
     const ok = v => Promise.resolve(JSON.parse(JSON.stringify(v)));
     return {
       keepForReturn() {
@@ -372,15 +397,20 @@
         const s = Object.assign({ id: id(), status: 'waiting', screened: false, paid: false, started_at: null, ended_at: null }, r); slots.push(s); return ok(s); },
       updSlot: (i, p) => { const s = slots.find(x => x.id === i); Object.assign(s, p); return ok(s); },
       addDay: r => { const d = Object.assign({ id: id() }, r); days.push(d); return ok(d); },
-      delDay: i => { const k = days.findIndex(d => d.id === i); if (k >= 0) days.splice(k, 1); return ok(null); },
-      addVenue: r => { const v = Object.assign({ id: crypto.randomUUID(), session_min: 15, slot_min: 20, price_pence: 0, blurb: '', where_text: '', active: true }, r); venues.push(v); rememberVenue(v); return ok(v); },
-      updVenue: (i, p) => { const v = venues.find(x => x.id === i); Object.assign(v, p); rememberVenue(v); return ok(v); }
+      delDay: i => { const k = days.findIndex(d => d.id === i); if (k >= 0) { if (days[k].from_weekly) skips.add(days[k].venue_id + days[k].day); days.splice(k, 1); } return ok(null); },
+      addVenue: r => { const v = Object.assign({ id: crypto.randomUUID(), session_min: 15, slot_min: 20, price_pence: 0, blurb: '', where_text: '', active: true, listed: false }, r); venues.push(v); rememberVenue(v); return ok(v); },
+      updVenue: (i, p) => { const v = venues.find(x => x.id === i); Object.assign(v, p); rememberVenue(v); return ok(v); },
+      // Weekly days: the same rule as the database, in memory (fill the next 28 days, skip removed dates).
+      weekly: () => ok(weekly),
+      addWeekly: r => { if (weekly.some(w => w.venue_id === r.venue_id && w.weekday === r.weekday)) return Promise.reject({ code: '23505' });
+        const w = Object.assign({ id: id() }, r); weekly.push(w); fill(); return ok(w); },
+      delWeekly: i => { const k = weekly.findIndex(w => w.id === i); if (k >= 0) weekly.splice(k, 1); fill(); return ok(null); }
     };
   }
   const DB = DEMO ? demoDB() : realDB();
 
   // ---- state ---------------------------------------------------------------
-  const S = { venues: [], days: [], dayId: null, slots: [], lastOk: 0, err: '', signedIn: false, today: lon().day };
+  const S = { venues: [], days: [], dayId: null, slots: [], lastOk: 0, err: '', signedIn: false, today: lon().day, weekly: [] };
   let outbox = DEMO ? [] : store.get('kd-sess-outbox', []);     // slot changes not yet saved
   const persistOutbox = () => { if (!DEMO) store.set('kd-sess-outbox', outbox); };
   const dayKey = PROMO_DEMO ? 'kd-sess-promo-demo-day' : DEMO ? 'kd-sess-demo-day' : 'kd-sess-day';
@@ -464,8 +494,8 @@
     try { const s = await save(() => DB.addSlot({ day_id: S.dayId, slot_time: time, initials: ini, source })); S.slots.push(s); render(); return s; }
     catch (e) { if (e && e.code === '23505') throw new Error('That time has just been taken. Pick another.'); throw new Error('Could not save. Check the connection and try again.'); }
   }
-  function start(slot) { const q = queue(); if (q.now && q.now.id !== slot.id) upd(q.now.id, { status: 'done', ended_at: new Date().toISOString() });
-    upd(slot.id, { status: 'now', started_at: new Date().toISOString(), ended_at: null }); }
+  const start = slot => change(() => { const q = queue(); if (q.now && q.now.id !== slot.id) upd(q.now.id, { status: 'done', ended_at: new Date().toISOString() });
+    upd(slot.id, { status: 'now', started_at: new Date().toISOString(), ended_at: null }); });
   const finish = slot => upd(slot.id, { status: 'done', ended_at: new Date().toISOString() });
 
   // ---- board ----------------------------------------------------------------
@@ -476,10 +506,20 @@
   function put(key, slot, emptyText, emptyTime) {
     $('t-' + key).textContent = slot ? T(slot.slot_time) : (emptyTime || '');
     $('w-' + key).textContent = slot ? slot.initials : emptyText;
+    // data-fly names who or what this is, so the same initials can travel to their next place.
+    $('t-' + key).dataset.fly = slot ? 'time:' + slot.id : ''; $('w-' + key).dataset.fly = slot ? 'who:' + slot.id : key + emptyText;
     $('c-' + key).classList.toggle('empty', !slot);
-    $('k-' + key).innerHTML = ticks(slot);
+    setHTML($('k-' + key), ticks(slot));
   }
+  // The screen moves only when somebody did, or time ran out. The one-second refresh just repaints.
+  let scene = '';
   function render() {
+    const q = queue(), v = venue(), was = scene;
+    scene = S.lastOk ? [!day(), q.now?.id, q.next?.id, q.then?.id, q.now && v && leftOf(q.now, v) <= 0,
+      $('list').classList.contains('show') && live().map(s => s.id)].join() : '';
+    if (was && was !== scene) change(paint); else paint();
+  }
+  function paint() {
     const L = lon(); $('clock').textContent = L.hm;
     const d = day(), v = venue(), q = queue(), free = nextFree();
     document.body.classList.toggle('no-day', S.signedIn && !d && !!S.lastOk);
@@ -503,17 +543,19 @@
     if ($('list').classList.contains('show')) renderList();
     promo.update();
   }
+  const leftOf = (s, v) => (s.started_at ? Date.parse(s.started_at) : Date.now()) + v.session_min * 60000 - Date.now();
   function renderSession(q, v) {
     const s = q.now; document.body.classList.toggle('in-session', !!s && !!v);
     if (!s || !v) return;
-    const startMs = s.started_at ? Date.parse(s.started_at) : Date.now(), left = startMs + v.session_min * 60000 - Date.now(), t = $('timer');
-    $('s-who').textContent = s.initials; $('s-slot').textContent = T(s.slot_time) + ' slot';
+    const left = leftOf(s, v), t = $('timer');
+    $('s-who').textContent = s.initials; $('s-who').dataset.fly = 'who:' + s.id; $('s-slot').dataset.fly = 'slot:' + s.id; $('s-slot').textContent = T(s.slot_time) + ' slot';
     const nx = q.next, bar = $('s-next');
-    bar.innerHTML = nx ? `NEXT <b>${esc(nx.initials)}</b> ${T(nx.slot_time)} <span class="tick">${ticks(nx).replace('<br>', ' · ')}</span>` : 'NEXT <b>—</b> nobody waiting';
+    setHTML(bar, nx ? `<span>NEXT</span> <b data-fly="who:${esc(nx.id)}">${esc(nx.initials)}</b> <span>${T(nx.slot_time)}</span> <span class="tick">${ticks(nx).replace('<br>', ' · ')}</span>`
+      : '<span>NEXT</span> <b>—</b> <span>nobody waiting</span>');
     bar.style.display = left > 0 ? '' : 'none';
-    if (left > 0) { const m = Math.floor(left / 60000), sec = Math.floor(left % 60000 / 1000); t.className = 'timer' + (left <= 120000 ? ' soon' : ''); t.textContent = m + ':' + pad(sec); }
+    if (left > 0) { const m = Math.floor(left / 60000), sec = Math.floor(left % 60000 / 1000); t.className = 'timer' + (left <= 120000 ? ' soon' : ''); setHTML(t, m + ':' + pad(sec)); }
     else { const m = Math.floor(-left / 60000); t.className = 'timer over';
-      t.innerHTML = (nx ? `Next: ${esc(nx.initials)}` : "Time's up") + `<small>${nx ? T(nx.slot_time) + ' · ' : ''}time's up${m ? ' ' + m + ' min ago' : ''}</small>`; }
+      setHTML(t, (nx ? `<span><span>Next: </span><span data-fly="who:${esc(nx.id)}">${esc(nx.initials)}</span></span>` : "Time's up") + `<small>${nx ? T(nx.slot_time) + ' · ' : ''}time's up${m ? ' ' + m + ' min ago' : ''}</small>`); }
   }
 
   // ---- person options -------------------------------------------------------
@@ -521,11 +563,11 @@
   // anything that does not apply right now is greyed out instead of disappearing.
   let personId = null;
   function person(slot) {
-    if (!slot) return; personId = slot.id; renderPerson(); const dlg = $('dlg'); if (!dlg.open) dlg.showModal();
+    if (!slot) return; personId = slot.id; renderPerson(); const dlg = $('dlg'); if (!dlg.open) change(() => dlg.showModal());
   }
   function renderPerson() {
-    const slot = S.slots.find(x => x.id === personId), v = venue(), dlg = $('dlg'); if (!slot || !v || slot.status === 'cancelled') { if (dlg.open) dlg.close(); return; }
-    const st = slot.status, charge = v.price_pence > 0, close = fn => () => { dlg.close(); fn(); };
+    const slot = S.slots.find(x => x.id === personId), v = venue(), dlg = $('dlg'); if (!slot || !v || slot.status === 'cancelled') { if (dlg.open) change(() => dlg.close()); return; }
+    const st = slot.status, charge = v.price_pence > 0, close = fn => () => change(() => { dlg.close(); fn(); });
     $('dlg-title').textContent = `${slot.initials} · ${T(slot.slot_time)}`;
     $('dlg-text').textContent = { waiting: 'Waiting.', now: 'In the chair now.', done: 'Done.', noshow: 'Marked as no-show.' }[st] || '';
     const mk = (label, cls, fn, off) => { const el = document.createElement('button'); el.innerHTML = label; el.className = cls; el.disabled = !!off; el.onclick = fn; return el; };
@@ -541,12 +583,12 @@
       mk('Show pay code', 'b-ghost', close(() => kiosk('pay', slot)), !charge || !v.pay_url),
       mk('No-show', 'b-ghost', close(() => upd(slot.id, { status: 'noshow' })), st !== 'waiting'),
       mk('Remove from list', 'b-ghost', close(() => upd(slot.id, { status: 'cancelled' })), st === 'now'),
-      mk('Close', 'b-small wide', () => dlg.close()));
+      mk('Close', 'b-small wide', close(() => {})));
   }
   let addTime = null;
-  function askAdd(time) { addTime = time; $('add-title').textContent = `Add to ${time}`; $('add-ini').value = ''; $('add-msg').textContent = ''; $('add').showModal(); setTimeout(() => $('add-ini').focus(), 50); }
-  $('add-no').onclick = () => $('add').close();
-  $('add-yes').onclick = async () => { try { await addSlot(addTime, $('add-ini').value, 'kenn'); $('add').close(); } catch (e) { $('add-msg').textContent = e.message; } };
+  function askAdd(time) { addTime = time; $('add-title').textContent = `Add to ${time}`; $('add-ini').value = ''; $('add-msg').textContent = ''; change(() => $('add').showModal()); setTimeout(() => $('add-ini').focus(), 50); }
+  $('add-no').onclick = () => change(() => $('add').close());
+  $('add-yes').onclick = async () => { try { await addSlot(addTime, $('add-ini').value, 'kenn'); change(() => $('add').close()); } catch (e) { $('add-msg').textContent = e.message; } };
   $('add-ini').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('add-yes').click(); } });
   const cardTap = key => () => { if (!day()) return; const q = queue(), s = q[key] || (key === 'now' ? q.next : null); if (s) person(s); else if (nextFree()) kiosk('pick'); };
   $('c-now').onclick = cardTap('now'); $('c-next').onclick = cardTap('next'); $('c-then').onclick = cardTap('then');
@@ -556,44 +598,48 @@
 
   // ---- the whole day ----------------------------------------------------------
   function renderList() {
-    const d = day(), v = venue(); if (!d || !v) { $('list-rows').innerHTML = '<p class="k-sub">No session today.</p>'; return; }
+    const d = day(), v = venue(); if (!d || !v) { setHTML($('list-rows'), '<p class="k-sub">No session today.</p>'); return; }
     $('list-title').textContent = `${v.name} · ${niceDay(d.day)}`;
     const L = lon(), by = {}; live().forEach(s => by[T(s.slot_time)] = s);
     const times = [...new Set(slotTimes(d, v).concat(Object.keys(by)))].sort();
-    $('list-rows').innerHTML = times.map(t => { const s = by[t], past = d.day === L.day && toMin(t) + v.session_min < L.min;
+    setHTML($('list-rows'), times.map(t => { const s = by[t], past = d.day === L.day && toMin(t) + v.session_min < L.min;
       if (!s) return `<div class="row free${past ? ' past' : ''}" data-free="${t}"><span class="t">${t}</span><span>free</span><span class="s">tap to add</span></div>`;
       const st = { waiting: 'waiting', now: 'in the chair', done: 'done', noshow: 'no-show' }[s.status];
-      return `<div class="row is-${s.status}" data-id="${esc(s.id)}"><span class="t">${t}</span><span class="w">${esc(s.initials)}</span><span>${st}</span><span class="s">${s.screened ? '✓ screened' : 'not screened'}${v.price_pence > 0 ? (s.paid ? ' · ✓ paid' : ' · not paid') : ''}</span></div>`; }).join('');
+      return `<div class="row is-${s.status}" data-id="${esc(s.id)}"><span class="t">${t}</span><span class="w">${esc(s.initials)}</span><span>${st}</span><span class="s">${s.screened ? '✓ screened' : 'not screened'}${v.price_pence > 0 ? (s.paid ? ' · ✓ paid' : ' · not paid') : ''}</span></div>`; }).join(''));
   }
   $('list-rows').onclick = e => { const r = e.target.closest('.row'); if (!r) return; if (r.dataset.free) askAdd(r.dataset.free); else person(S.slots.find(s => s.id === r.dataset.id)); };
-  $('b-list').onclick = () => { renderList(); $('list').classList.add('show'); };
-  $('list-close').onclick = () => $('list').classList.remove('show');
+  $('b-list').onclick = () => change(() => { renderList(); $('list').classList.add('show'); });
+  $('list-close').onclick = () => change(() => $('list').classList.remove('show'));
 
   // ---- press and hold: a tap by a client does nothing -------------------------
   function holdable(el, fn) { let t = null;
     el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('holding'); t = setTimeout(() => { el.classList.remove('holding'); fn(); }, 1200); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { clearTimeout(t); el.classList.remove('holding'); })); }
-  $('b-cover').onclick = () => $('cover').classList.add('show');
-  holdable($('cover'), () => $('cover').classList.remove('show'));
+  $('b-cover').onclick = () => change(() => $('cover').classList.add('show'));
+  holdable($('cover'), () => change(() => $('cover').classList.remove('show')));
 
   // ---- client sign-in: pick a time, initials, form, pay -----------------------
   const K = { step: null, slot: null, time: null };
-  function kiosk(step, slot) { K.step = step; K.slot = slot || null; K.time = null; $('kiosk').classList.add('show'); renderKiosk(); }
-  const closeKiosk = () => { $('kiosk').classList.remove('show'); K.step = null; K.slot = null; K.time = null; render(); };
+  const kiosk = (step, slot) => change(() => { K.step = step; K.slot = slot || null; K.time = null; $('kiosk').classList.add('show'); renderKiosk(); });
+  const closeKiosk = () => change(() => { $('kiosk').classList.remove('show'); K.step = null; K.slot = null; K.time = null; render(); });
   holdable($('k-hold'), closeKiosk);
   function afterForm() { const v = venue(), s = K.slot && S.slots.find(x => x.id === K.slot.id);
     if (s && v && v.price_pence > 0 && v.pay_url && !s.paid) { K.step = 'pay'; $('kiosk').classList.add('show'); renderKiosk(); } else if ($('kiosk').classList.contains('show')) { K.step = 'done'; renderKiosk(); } }
-  function renderKiosk() {
+  const renderKiosk = () => change(paintKiosk);
+  // The client's time is the one thing on every step, so it travels from step to step.
+  const flyTime = time => `<span data-fly="slot:${time}">${time}</span>`;
+  function paintKiosk() {
     const d = day(), v = venue(), mid = $('k-mid'); if (!d || !v) return closeKiosk();
+    mid.dataset.step = K.step;
     const price = v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(v.price_pence % 100 ? 2 : 0) : '';
     if (K.step === 'pick') {
       const L = lon(), taken = new Set(live().map(s => T(s.slot_time))), nf = nextFree();
       const cells = slotTimes(d, v).filter(t => toMin(t) + v.session_min > L.min).map(t => taken.has(t) ? `<button class="k-slot x" disabled>${t}<small>taken</small></button>`
-        : `<button class="k-slot${t === nf ? ' pick' : ''}" data-t="${t}">${t}<small>${t === nf ? 'next free' : 'free'}</small></button>`).join('');
-      mid.innerHTML = `<div class="k-big">Pick a time for your ${v.session_min}-minute massage</div><div class="k-slots">${cells || '<p class="k-sub">No times left today.</p>'}</div><div class="k-sub">Booked already? Tell Kenn your time.</div>`;
+        : `<button class="k-slot${t === nf ? ' pick' : ''}" data-t="${t}">${flyTime(t)}<small>${t === nf ? 'next open' : 'open'}</small></button>`).join('');
+      mid.innerHTML = `<div class="k-big">Pick a time for your ${v.session_min}-minute massage</div><div class="k-slots" data-parts>${cells || '<p class="k-sub">No times left today.</p>'}</div><div class="k-sub">Booked already? Tell Kenn your time.</div>`;
       mid.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { K.time = b.dataset.t; K.step = 'ini'; renderKiosk(); });
     } else if (K.step === 'ini') {
-      mid.innerHTML = `<div class="k-big">${K.time}. Your initials?</div><input id="k-ini" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your initials"><div class="msg" id="k-msg"></div>
+      mid.innerHTML = `<div class="k-big">${flyTime(K.time)}<span>. Your initials?</span></div><input id="k-ini" class="k-ini" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your initials"><div class="msg" id="k-msg"></div>
         <div class="actions"><button class="b-ghost" id="k-back">Back</button><button class="b-primary" id="k-go">Continue</button></div>`;
       const go = async () => { $('k-go').disabled = true;
         try { K.slot = await addSlot(K.time, $('k-ini').value, 'ipad'); if (v.form_url) openForm(K.slot, afterForm); else afterForm(); }
@@ -603,22 +649,24 @@
       setTimeout(() => $('k-ini') && $('k-ini').focus(), 50);
     } else if (K.step === 'pay') {
       const s = K.slot; const qr = qrcode(0, 'M'); qr.addData(v.pay_url); qr.make();
-      mid.innerHTML = `<div class="price">${price} <small>${v.session_min} minutes · ${T(s.slot_time)}</small></div><div class="qr">${qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
+      mid.innerHTML = `<div class="price"><span>${price}</span> <small><span>${v.session_min} minutes · </span>${flyTime(T(s.slot_time))}</small></div><div class="qr">${qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
         <div class="k-sub">Point your phone camera at the code and pay. Then show Kenn the confirmation screen.</div>
         <div class="actions"><button class="hold" id="k-paid">Kenn: hold to confirm paid</button><button class="hold" id="k-later">Kenn: hold for pay later</button></div>`;
       holdable($('k-paid'), () => { upd(s.id, { paid: true }); K.step = 'done'; renderKiosk(); });
       holdable($('k-later'), () => { K.step = 'done'; renderKiosk(); });
     } else if (K.step === 'done') {
-      const s = K.slot; mid.innerHTML = `<div class="k-big">You're in${s ? ' for ' + T(s.slot_time) : ''}.</div><div class="k-sub">Please hand the iPad back to Kenn.</div>${v.form_url ? '' : '<div class="k-sub" style="font-size:13px;opacity:.7">Kenn: no wellbeing form address is set for this venue yet (Set-up).</div>'}`;
+      const s = K.slot; mid.innerHTML = `<svg class="k-tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" pathLength="1" transform="rotate(-90 32 32)"/><path d="M19 33l9 9 17-19" pathLength="1"/></svg>
+        <div class="k-big"><span>You're in${s ? ' for ' : ''}</span>${s ? flyTime(T(s.slot_time)) : ''}<span>.</span></div><div class="k-sub">Please hand the iPad back to Kenn.</div>${v.form_url ? '' : '<div class="k-sub" style="font-size:13px;opacity:.7">Kenn: no wellbeing form address is set for this venue yet (Set-up).</div>'}`;
     }
   }
   $('b-signin').onclick = () => { if (day()) kiosk('pick'); };
 
   // ---- wellbeing form, framed from the Mac (same three words as before) -------
   let frame = null, formSlot = null, formDone = null, formSaved = false, readyT = null;
-  function removeFrame() { clearTimeout(readyT); if (frame) { frame.remove(); frame = null; } }
-  function closeForm() { const cb = formDone; removeFrame(); $('form-view').classList.remove('show'); $('form-fail').classList.remove('show'); formDone = null; if (cb) cb(); else render(); }
-  function openForm(slot, done) {
+  const formWaiting = on => $('form-slot').classList.toggle('waiting', on);
+  function removeFrame() { clearTimeout(readyT); formWaiting(false); if (frame) { frame.remove(); frame = null; } }
+  const closeForm = () => change(() => { const cb = formDone; removeFrame(); $('form-view').classList.remove('show'); $('form-fail').classList.remove('show'); formDone = null; if (cb) cb(); else render(); });
+  const openForm = (slot, done) => change(() => {
     const v = venue(); if (!v || !v.form_url) { if (done) done(); return; }
     removeFrame(); formSlot = slot; formDone = done; formSaved = false;
     $('form-board').hidden = true;
@@ -626,14 +674,15 @@
     $('form-msg').textContent = 'Wellbeing screen'; $('form-fail').classList.remove('show');
     frame = document.createElement('iframe'); frame.title = 'Wellbeing screen'; frame.referrerPolicy = 'no-referrer';
     frame.src = v.form_url + (v.form_url.includes('?') ? '&' : '?') + 'hud=1';
+    frame.onload = () => formWaiting(false); formWaiting(true);
     $('form-slot').appendChild(frame); $('form-view').classList.add('show');
-    readyT = setTimeout(() => $('form-fail').classList.add('show'), 8000);
-  }
+    readyT = setTimeout(() => { formWaiting(false); $('form-fail').classList.add('show'); }, 8000);
+  });
   window.addEventListener('message', e => {
     const v = venue(); if (!frame || e.source !== frame.contentWindow || !v || !v.form_url) return;
     let origin = ''; try { origin = new URL(v.form_url).origin; } catch (_) {} if (e.origin !== origin) return;
     const ev = e.data && e.data.kdHud;
-    if (ev === 'ready') { clearTimeout(readyT); $('form-fail').classList.remove('show'); }
+    if (ev === 'ready') { clearTimeout(readyT); formWaiting(false); $('form-fail').classList.remove('show'); }
     if (ev === 'saved') {
       formSaved = true;
       if (formSlot) upd(formSlot.id, { screened: true });
@@ -646,8 +695,7 @@
   holdable($('form-hold'), closeForm);
   $('form-board').onclick = () => {
     if (!formSaved || !frame) return;
-    closeKiosk();
-    closeForm();
+    change(() => { closeKiosk(); closeForm(); });
     $('b-signin').focus();
   };
   $('fail-retry').onclick = () => openForm(formSlot, formDone);
@@ -711,8 +759,16 @@
     const openedVenue = S.venues.find(v => v.id === venueId);
     const days = S.days.map(d => { const v = venueOf(d), on = d.id === S.dayId;
       return `<div class="line"><span>${esc(niceDay(d.day))} · ${esc(v ? v.name : '?')} <small>${T(d.start_time)}–${T(d.end_time)}${on ? ' · on the board now' : ''}</small></span>
-        <span>${d.day === L.day && !on ? `<button class="b-small" data-use="${esc(d.id)}">Use now</button> ` : ''}<button class="b-small" data-del="${esc(d.id)}">Remove</button></span></div>`; }).join('') || '<p class="k-sub">No days set yet.</p>';
-    const venues = S.venues.map(v => `<details class="box"${v === openedVenue ? ' open' : ''}><summary class="line"${v === openedVenue && msg ? ' aria-describedby="venue-feedback"' : ''}><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots</small></span></summary>
+        <span>${d.day === L.day && !on ? `<button class="b-small" data-use="${esc(d.id)}">Use now</button> ` : ''}<button class="b-small" data-del="${esc(d.id)}">${d.from_weekly ? 'Skip this date' : 'Remove'}</button></span></div>`; }).join('') || '<p class="k-sub">No days set yet.</p>';
+    const DOW = ['', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
+    const weekly = S.weekly === null ? '<p class="k-sub">Weekly days are not switched on in the database yet.</p>'
+      : `${(S.weekly || []).map(w => { const v = S.venues.find(x => x.id === w.venue_id);
+          return `<div class="line"><span>${DOW[w.weekday]} · ${esc(v ? v.name : '?')} <small>${T(w.start_time)}–${T(w.end_time)}</small></span><button class="b-small" data-delweekly="${esc(w.id)}">Stop</button></div>`; }).join('') || '<p class="k-sub">No weekly days yet.</p>'}
+        <form id="weekly-form" style="display:grid;gap:10px"><div class="grid2"><label>Venue<select name="venue">${vopts}</select></label>
+          <label>Every<select name="weekday">${DOW.slice(1).map((n, i) => `<option value="${i + 1}"${i === 3 ? ' selected' : ''}>${n.slice(0, -1)}</option>`).join('')}</select></label>
+          <label>From<input name="start" type="time" step="300" value="10:00" required></label><label>Until<input name="end" type="time" step="300" value="14:00" required></label></div>
+          <button class="b-primary" type="submit">Add weekly day</button></form>`;
+    const venues = S.venues.map(v => `<details class="box"${v === openedVenue ? ' open' : ''}><summary class="line"${v === openedVenue && msg ? ' aria-describedby="venue-feedback"' : ''}><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots${v.listed ? ' · on the website' : ''}</small></span></summary>
       <form data-venue="${esc(v.id)}" style="display:grid;gap:10px">
         ${v === openedVenue && msg ? `<p class="msg" id="venue-feedback" role="status">${esc(msg)}</p>` : ''}
         ${connectLink(v) ? `<a class="venue-connect" href="${esc(connectLink(v))}" rel="noreferrer">Connect this venue on the Mac</a>` : ''}
@@ -725,6 +781,7 @@
         <label>What it is (shown on the public page)<textarea name="blurb" rows="2">${esc(v.blurb)}</textarea></label>
         <label>Where to find you<input name="where_text" value="${esc(v.where_text)}"></label>
         <label>Welcome title for the idle screens (kept on this iPad, empty for none)<input name="welcome" maxlength="60" value="${esc(store.get(welcomeKey(v.id), ''))}" placeholder="Wellness day reset"></label>
+        ${'listed' in v ? `<label class="listed"><input name="listed" type="checkbox" value="on"${v.listed ? ' checked' : ''}><span>Show on the website <small>People can then pick it at knuckledown.app and book.knuckledown.app. The link below works either way.</small></span></label>` : ''}
         <div class="line"><span class="link">${esc(pageLink(v))}</span><button class="b-small" type="button" data-copy="${esc(pageLink(v))}">Copy page link</button></div>
         <p class="msg" role="alert" data-venue-error hidden></p>
         <button class="b-primary" type="submit">Save ${esc(v.name)}</button></form></details>`).join('');
@@ -733,6 +790,7 @@
         <form id="day-form" style="display:grid;gap:10px"><div class="grid2"><label>Venue<select name="venue">${vopts}</select></label><label>Date<input name="day" type="date" value="${L.day}" min="${L.day}" required></label>
           <label>From<input name="start" type="time" step="300" value="18:00" required></label><label>Until<input name="end" type="time" step="300" value="21:00" required></label></div>
           <button class="b-primary" type="submit">Add this day</button></form></div>
+      <div class="box"><h2>Weekly days</h2><p style="font-size:14px;opacity:.75">Each one adds that day every week, four weeks ahead, and the venue page can book them. To miss one date, use Skip this date above.</p>${weekly}</div>
       <h2 style="font-size:18px">Venues</h2>${venues}
       <form class="box" id="venue-form"><h2>Add a venue</h2><label>Name<input name="name" maxlength="100" required placeholder="Venue name"></label>
         ${knownFormOrigin() ? `<p>Wellbeing forms go to ${esc(knownFormOrigin())}</p>` : '<label>Private Mac form address (for wellbeing forms)<input name="mac_form" type="url" placeholder="https://…ts.net/kd/screen"></label>'}
@@ -746,7 +804,8 @@
       summary.scrollIntoView({ block: 'start' });
     }
   }
-  const openSetup = () => { renderSetup(); $('setup').classList.add('show'); };
+  async function loadWeekly() { try { S.weekly = await DB.weekly(); } catch (_) { S.weekly = null; } }
+  const openSetup = async () => { change(() => { renderSetup(); $('setup').classList.add('show'); }); await loadWeekly(); renderSetup(); };
   function openLinkedVenue() {
     const id = new URLSearchParams(location.hash.slice(1)).get('venue');
     if (!id || !S.signedIn) return;
@@ -759,12 +818,12 @@
     element.hidden = false;
     element.scrollIntoView({ block: 'nearest' });
   }
-  $('b-setup').onclick = openSetup; $('setup-close').onclick = () => $('setup').classList.remove('show');
+  $('b-setup').onclick = openSetup; $('setup-close').onclick = () => change(() => $('setup').classList.remove('show'));
   $('setup-body').addEventListener('click', async e => {
     const link = e.target.closest('a.venue-connect');
     if (link && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
       const form = link.closest('form');
-      if ([...form.elements].some(field => field.name && field.value !== field.defaultValue)) {
+      if ([...form.elements].some(field => field.name && (field.value !== field.defaultValue || field.checked !== field.defaultChecked))) {
         e.preventDefault();
         showVenueError(form.querySelector('[data-venue-error]'), 'Save your venue changes before opening its form.');
         return;
@@ -780,6 +839,7 @@
       if (t.dataset.del) { const d = S.days.find(x => x.id === t.dataset.del); const n = d && d.id === S.dayId ? live().length : 0;
         if (n && t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = `Remove and lose ${n} on the list?`; return; }
         await save(() => DB.delDay(t.dataset.del)); await poll(true); renderSetup('Day removed.'); }
+      if (t.dataset.delweekly) { await save(() => DB.delWeekly(t.dataset.delweekly)); await loadWeekly(); await poll(true); renderSetup('Weekly day stopped. Days already booked stay on the list.'); }
       if (t.dataset.use) { store.set(dayKey, { day: lon().day, id: t.dataset.use }); await poll(true); renderSetup('Board switched.'); }
       if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); t.textContent = 'Copied'; } catch (_) { t.textContent = 'Press and hold the link to copy'; } }
     } catch (err) { renderSetup('Could not save: ' + (err.message || 'check the connection')); }
@@ -793,6 +853,8 @@
     try {
       if (f.id === 'day-form') { if (v.end <= v.start) return renderSetup('Until must be later than From.');
         await save(() => DB.addDay({ venue_id: v.venue, day: v.day, start_time: v.start, end_time: v.end })); await poll(true); renderSetup('Day added.'); }
+      else if (f.id === 'weekly-form') { if (v.end <= v.start) return renderSetup('Until must be later than From.');
+        await save(() => DB.addWeekly({ venue_id: v.venue, weekday: +v.weekday, start_time: v.start, end_time: v.end })); await loadWeekly(); await poll(true); renderSetup('Weekly day added. The next four weeks are on the list.'); }
       else if (f.id === 'venue-form') { const slug = v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'venue';
         const origin = v.mac_form ? privateForm(v.mac_form.trim())?.origin : knownFormOrigin();
         if (v.mac_form && !origin) throw new Error('Enter the private Mac form address ending in /kd/screen.');
@@ -817,11 +879,11 @@
           if (!address) throw new Error('This venue needs a permanent ID.');
         }
         await save(() => DB.updVenue(f.dataset.venue, { name: v.name.trim(), price_pence: Math.round((+v.price || 0) * 100), session_min: +v.session_min, slot_min: +v.slot_min,
-          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() }));
+          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim(), ...('listed' in previous && { listed: !!v.listed }) }));
         store.set(welcomeKey(f.dataset.venue), (v.welcome || '').trim().slice(0, 60));
         await poll(true); renderSetup('Saved.', f.dataset.venue); }
     } catch (err) {
-      const msg = err && err.code === '23505' ? 'That already exists (same venue and date, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection');
+      const msg = err && err.code === '23505' ? 'That already exists (same venue and date, same weekday, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection');
       if (!venueError) return renderSetup(msg);
       showVenueError(venueError, msg);
     }
@@ -835,7 +897,7 @@
     catch (err) { $('nd-msg').textContent = err && err.code === '23505' ? 'That venue already has a session today. Open Set-up to use it.' : 'Could not save. Check the connection.'; } };
 
   // ---- sign-in and start-up -----------------------------------------------------
-  async function checkSession() { let s = null; try { s = await DB.session(); } catch (_) {} S.signedIn = !!s; $('login').classList.toggle('show', !s); return s; }
+  async function checkSession() { let s = null; try { s = await DB.session(); } catch (_) {} S.signedIn = !!s; if ($('login').classList.contains('show') !== !s) change(() => $('login').classList.toggle('show', !s)); return s; }
   $('login-form').onsubmit = async e => { e.preventDefault(); $('li-go').disabled = true; $('li-msg').textContent = 'Signing in…';
     try { await DB.signIn($('li-email').value.trim(), $('li-pass').value); $('li-pass').value = ''; $('li-msg').textContent = ''; await checkSession(); await poll(true); openLinkedVenue(); }
     catch (err) { $('li-msg').textContent = /Invalid login/i.test(err.message || '') ? 'Wrong email or password.' : /Failed to fetch|NetworkError|Load failed/i.test(err.message || '') ? 'No connection. Check the Wi-Fi and try again.' : 'Could not sign in: ' + (err.message || 'check the connection'); }

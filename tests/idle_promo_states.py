@@ -24,7 +24,7 @@ FIXTURE = """
       auth: {getSession: async () => ({data: {session: fake.signedIn ? {user: {email: 'private@invalid'}} : null}})},
       from(table) {
         let dayId;
-        const q = {select: () => q, gte: () => q, neq: () => q, order: () => q,
+        const q = {select: () => q, single: () => q, update: row => { fake.sent = row; return q; }, gte: () => q, neq: () => q, order: () => q,
           eq: (_, value) => { dayId = value; return q; },
           then(resolve) {
             const rows = table === 'sess_venues' ? fake.venues : table === 'sess_days' ? fake.days
