@@ -1,0 +1,19 @@
+/* What the booking pages (v.html and taster.html) share on top of look.css:
+   one column, the days, the times, the question, and "You're in". */
+main { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; overflow-x: clip; }
+.days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.days button { flex: none; font-size: 15px; padding: 10px 14px; white-space: nowrap; }
+.days button[aria-pressed="true"] { background: var(--now); color: #fff; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.days small, .slots small { display: block; font-size: 11px; font-weight: 700; color: var(--next-ink); letter-spacing: .04em; text-transform: uppercase; }
+.days button small { font-size: 10px; } .days button[aria-pressed="true"] small { color: #fff; }
+.slots button:disabled small { color: var(--done); }
+.slots button.yours { background: var(--now); color: #fff; opacity: 1; border: 0; } .slots button.yours small { color: #fff; }
+.ini { text-align: center; font-weight: 900; font-size: 34px; letter-spacing: .12em; text-transform: uppercase; }
+.q { font-size: clamp(25px, 6.8vw, 34px); font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.in { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tag { color: var(--next-ink); font-weight: 800; font-size: 15px; letter-spacing: .04em; margin-bottom: 6px; }
+.big { font-weight: 900; font-size: clamp(44px, 14vw, 64px); line-height: 1; font-variant-numeric: tabular-nums; }
+ol { padding-left: 22px; display: grid; gap: 6px; font-weight: 600; }
+.or { text-align: center; font-size: 15px; }
+footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 8px; }

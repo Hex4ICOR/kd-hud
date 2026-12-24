@@ -5,7 +5,7 @@
 // so a booking never waits for one, and the page works the same if these files are missing.
 if (window.KDStage) window.KDMotion = (() => {
   const { ms, px, settle, later, go, travel, see, reshape, travellers, arrive, watch } = window.KDStage;
-  const main = document.querySelector('main'), page = 'page';
+  const main = document.querySelector('main'), page = 'page', order = ['office', 'book', 'ask', 'booked'];   // the panels, in the order you meet them
   let opened = -1e9;                                                               // when a venue last started to open
 
   // Every block on the page with the parts inside it, and every time that could travel.
@@ -62,7 +62,7 @@ if (window.KDStage) window.KDMotion = (() => {
     // The panel that held the chosen time turns into the panel it lands in.
     const key = [...now.people.keys()].find(k => was.people.has(k) && was.people.get(k).place.el !== now.people.get(k).place.el);
     const from = was.people.get(key)?.place, to = now.people.get(key)?.place;
-    const x = (to ? to.el.id === 'book' : now.day < was.day) ? -48 : 48;            // back comes in from the left
+    const step = p => order.indexOf(p.el.id), x = (to ? step(to) < step(from) : now.day < was.day) ? -48 : 48;   // back comes in from the left
     if (to) {
       reshape(page, from, to, `translateX(${-x}px)`);
       to.parts.reduce((beats, p) => arrive(page, p.el, going, beats, `translateX(${x}px)`), 3);

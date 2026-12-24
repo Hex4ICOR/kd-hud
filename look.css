@@ -13,6 +13,7 @@ body { background: var(--bg); color: var(--ink); font-family: Montserrat, -apple
   padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
 [hidden] { display: none !important; }
 p { color: var(--muted); }
+p a { color: var(--next-ink); }
 .kd { color: var(--brand); font-weight: 900; font-size: clamp(22px, 6.7vw, 26px); letter-spacing: -.01em; text-decoration: none; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
 
