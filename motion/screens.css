@@ -1,0 +1,69 @@
+/* Screen changes for KnuckleDown Sessions.
+   One idea: a screen grows out of what you tapped and goes back into it. The panels are places
+   and the initials are people, so you can see who moved where.
+   fast and default are the two lengths in the design rules (GL-003). screen is new, for a whole
+   panel travelling. The curves are Material 3's standard and emphasized decelerate.
+   With Reduce Motion on, nothing here or in the two scripts moves: every change is instant. */
+:root {
+  --kd-motion-fast: 150ms;
+  --kd-motion-default: 250ms;
+  --kd-motion-screen: 420ms;
+  --kd-ease-move: cubic-bezier(.2, 0, 0, 1);
+  --kd-ease-enter: cubic-bezier(.05, .7, .1, 1);
+}
+
+/* A ghost is a picture of what was on screen a moment ago. It never takes a tap. */
+.kd-ghost { position: fixed !important; inset: auto; margin: 0 !important; max-width: none; max-height: none;
+  z-index: 0; pointer-events: none; }
+dialog.kd-ghost { display: block; z-index: 46; }
+.kd-scrim { inset: 0 !important; background: #000; }
+.layer.leaving { display: flex; pointer-events: none; }
+main, #session { position: relative; z-index: 1; }
+main.moving .card { overflow: visible; }
+[data-fly] { display: inline-block; }
+.k-mid, #list-rows { overflow-x: hidden; }       /* what comes in from the side never makes them scroll sideways */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A press answers at once. */
+  .card, .row, .s-next, button, .pay { transition: transform var(--kd-motion-fast) var(--kd-ease-move), filter var(--kd-motion-fast); }
+  .card:active, .row:active, .s-next:active, .b-primary:active, .go:active, .pay:active { transform: scale(.985); }
+  button:not(.b-primary, .go):active { transform: scale(.96); }
+
+  /* The two-minute warning, and the board going stale, ease over instead of snapping. */
+  .timer.soon { transition: background-color 600ms; }
+  main { transition: opacity var(--kd-motion-default), filter var(--kd-motion-default); }
+
+  /* Press and hold shows how long is left: same length as holdable() in app.html. */
+  .hold { position: relative; isolation: isolate; overflow: hidden; }
+  .hold::before, #cover > :last-child::after { content: ''; position: absolute; background: var(--now);
+    transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--kd-motion-fast); }
+  .hold::before { inset: 0; z-index: -1; }
+  .hold.holding { color: var(--ink); }
+  #cover > :last-child { position: relative; }
+  #cover > :last-child::after { inset: auto 0 -14px; height: 4px; border-radius: 2px; }
+  .hold.holding::before, #cover.holding > :last-child::after { transform: scaleX(1); transition: transform 1200ms linear; }
+
+  dialog:not(.kd-ghost)[open]::backdrop { animation: kd-fade 250ms ease; }
+  /* The idle promo fades both ways. A closed one waits out its fade above the board, out of reach. */
+  #promo { transition: opacity var(--kd-motion-default), display var(--kd-motion-default) allow-discrete, overlay var(--kd-motion-default) allow-discrete; }
+  #promo[open] { animation: kd-fade var(--kd-motion-default) ease; }
+  #promo:not([open]) { opacity: 0; z-index: 50; pointer-events: none; }
+  .banner.show { animation: kd-rise var(--kd-motion-default) var(--kd-ease-enter); }
+  .k-tick * { animation: kd-draw var(--kd-motion-screen) var(--kd-ease-move) backwards; }
+  .k-tick path { animation-delay: var(--kd-motion-default); }
+
+  /* The booking page: a day picked, a time just taken, the chair free again, the box ticked. */
+  .days { scroll-behavior: smooth; }
+  .days button, .slots button, .live, .offer input { transition: transform var(--kd-motion-fast) var(--kd-ease-move),
+    background var(--kd-motion-default), color var(--kd-motion-default), border-color var(--kd-motion-default); }
+
+  /* The form is on its way from the Mac. The frame underneath stays live the whole time. */
+  #form-slot::after { content: ''; position: absolute; inset: 0; background: var(--bg) no-repeat center / 120px 4px
+    linear-gradient(90deg, transparent, var(--now), transparent); opacity: 0; pointer-events: none;
+    transition: opacity var(--kd-motion-default); }
+  #form-slot.waiting::after { opacity: 1; animation: kd-sweep 1400ms ease-in-out infinite; }
+}
+@keyframes kd-fade { from { opacity: 0; } }
+@keyframes kd-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes kd-draw { from { stroke-dashoffset: 1; } }
+@keyframes kd-sweep { from { background-position: calc(50% - 90px) center; } 50% { background-position: calc(50% + 90px) center; } }

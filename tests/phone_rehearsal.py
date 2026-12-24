@@ -71,6 +71,7 @@ def main():
                 data = b"window.KD = {tz:'Europe/London'};"
             elif req.path in ("/vendor/qrcode.js", "/vendor/supabase.js", "/promo/traverse-poster.css",
                               "/promo/traverse-poster.js", "/promo/climber-traverse.svg", "/promo/climber-traverse-still.svg",
+                              "/motion/screens.css", "/motion/stage.js", "/motion/screens.js",
                               *(f"/promo/Montserrat-{w}.woff2" for w in (400, 500, 600, 800))):
                 data = (BOARD / req.path.lstrip("/")).read_bytes()
             else:
