@@ -7,9 +7,9 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-180.png">
 <link rel="preload" href="fonts/Montserrat-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="look.css">
-<link rel="stylesheet" href="book.css">
-<link rel="stylesheet" href="motion/screens.css">
+<link rel="stylesheet" href="look.css?v=33f1a122">
+<link rel="stylesheet" href="book.css?v=c738d2f9">
+<link rel="stylesheet" href="motion/screens.css?v=44944325">
 <title>KnuckleDown · Book a chair massage</title>
 <meta property="og:title" content="KnuckleDown · Book a chair massage">
 <meta property="og:type" content="website">
@@ -27,7 +27,7 @@
 -->
 <style>
   /* One thing at a time, as on the iPad. */
-  main[data-step="wait"] > :not(.top, #h, #state), main[data-step="where"] > :not(.top, #h, #blurb, #places, #to-office, #state),
+  main[data-step="wait"] > :not(.top, #h, #state), main[data-step="where"] > :not(.top, #h, #blurb, #places, #to-office, #state, footer), main[data-step="where"] footer p:first-child,
   main[data-step="ask"] > :not(.top, #ask), main:not([data-step="where"]) > :is(#places, #to-office) { display: none; }
   ul { list-style: none; display: grid; gap: 6px; color: var(--muted); font-weight: 600; }
   ul b { color: var(--ink); }
@@ -80,13 +80,14 @@
   </form>
   <section class="box" id="later" hidden><h2>Coming up</h2><ul id="later-list"></ul></section>
   <p id="state" role="status">Loading…</p>
-  <footer>The list is live. Times shown are for the day named above. Walk-ups are welcome when the chair is free.</footer>
+  <footer><p>The list is live. Times shown are for the day named above. Walk-ups are welcome when the chair is free.</p>
+    <p>KnuckleDown is a trading name of Kenn Mann Massage and Bodywork Limited. Registered in Scotland, number SC854327. Registered office: 4th&nbsp;Floor, c/o Boyd Digital, 176 Bath Street, Glasgow, G2&nbsp;4HG.</p></footer>
 </main>
 
-<script src="sessions-config.js"></script>
-<script src="venues.js"></script>
-<script src="motion/stage.js"></script>
-<script src="motion/booking.js"></script>
+<script src="sessions-config.js?v=675b27f8"></script>
+<script src="venues.js?v=8615d3a2"></script>
+<script src="motion/stage.js?v=86b996d3"></script>
+<script src="motion/booking.js?v=0d401f88"></script>
 <script>
 (() => {
   const { live, sample, card, times, toMin, esc, niceDay, pounds, signUp, calendar } = window.KDVenues;

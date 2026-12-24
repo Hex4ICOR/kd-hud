@@ -266,6 +266,10 @@ class TastersInSetUp(motion.Moves):
         letter = unquote(email.get_attribute("href"))
         for says in ("mailto:sam@example.com?subject=Your free KnuckleDown taster, Monday 14 December at 11:00&body=Hello Sam Sample,", "travel supplement of £17.50"):
             self.assertIn(says, letter)
+        self.page.evaluate("addEventListener('click', click => click.preventDefault())")          # the mail app stays shut here
+        email.click()
+        self.page.wait_for_timeout(100)          # long enough for a fault in the page to be heard
+        expect(box).to_be_visible()
 
     def test_a_visit_is_cancelled_only_on_the_second_press(self):
         box = self.set_up()
