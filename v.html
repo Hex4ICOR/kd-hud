@@ -7,15 +7,20 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-180.png">
 <link rel="stylesheet" href="motion/screens.css">
-<title>KnuckleDown chair massage</title>
+<title>KnuckleDown · Book a chair massage</title>
+<meta property="og:title" content="KnuckleDown · Book a chair massage">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://hex4icor.github.io/kd-hud/icon-512.png">
 <!--
   KnuckleDown venue page: the link a venue forwards by email or WhatsApp.
   One fixed address per venue (v.html?v=<venue>). Shows today's list or the next session day, and lets people
   pick any session day in the next four weeks.
+  book.knuckledown.app serves this same file, from the kd-book repository. KD.venue in sessions-config.js there
+  names the venue to show when the link has none.
   It reads two things from the KnuckleDown database: which times are taken, and whether the chair is busy.
   It never receives initials or anything about anyone else. Booking sends initials and a time, nothing more.
   The email offer is separate and optional. Only a ticked box sends an address: to KnuckleDown's sign-up list, with
-  the words shown beside the box and the venue. The booking never waits for it, and nothing ties the two together.
+  the words shown beside the box and the venue. The booking never waits for it, and the two are kept apart.
   Preview with sample data: v.html?demo=1
 -->
 <style>
@@ -116,7 +121,7 @@
     <div class="mail" id="mail-box" hidden>
       <input class="field" id="mail" type="email" maxlength="254" autocomplete="email" enterkeyhint="go" aria-label="Your email" placeholder="you@example.com">
       <p>Unsubscribe any time. We keep your address until you do, or for 2 years.</p>
-      <details><summary>How we look after it</summary><p>We use it only for these emails, because you ticked the box, and never pass it on. It sits in our own list, stored in London by Supabase, and is not tied to your booking. To see it or have it deleted, write to info@knuckledown.app. If you are unhappy with how we handle it, you can complain to the ICO at ico.org.uk.</p></details>
+      <details><summary>How we look after it</summary> <p>We use it only for these emails, because you ticked the box, and never pass it on. It sits in its own list, apart from your booking, stored in London by Supabase. To see it or have it deleted, write to info@knuckledown.app. If you are unhappy with how we handle it, you can complain to the ICO at ico.org.uk.</p></details>
     </div>
     <div class="msg" id="ask-msg" role="status"></div>
     <button class="go" id="ask-go">Put me on the list</button>
@@ -134,7 +139,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const qs = new URLSearchParams(location.search);
-  const DEMO = qs.get('demo') === '1', slug = (qs.get('v') || '').toLowerCase();
+  const DEMO = qs.get('demo') === '1', slug = (qs.get('v') || KD.venue || '').toLowerCase();
   const pad = n => String(n).padStart(2, '0');
   const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   const hm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
