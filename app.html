@@ -78,7 +78,7 @@
   .s-who { display: flex; align-items: baseline; gap: 18px; font-weight: 800; color: var(--muted); font-size: clamp(18px, 3vw, 30px); }
   .s-who b { color: var(--ink); font-size: clamp(28px, 6vw, 64px); font-weight: 900; }
   .timer { display: flex; align-items: center; justify-content: center; border-radius: 22px; background: var(--now); color: var(--now-ink);
-           font-weight: 900; font-variant-numeric: tabular-nums; font-size: clamp(90px, 26vw, 320px); line-height: 1; min-height: 0; }
+           font-weight: 900; font-variant-numeric: tabular-nums; font-size: min(clamp(90px, 26vw, 320px), max(60px, calc((100dvh - 430px) * 1.35))); line-height: 1; min-height: 0; }
   .timer.soon { background: #8A5A12; }
   .timer.over { background: var(--panel); color: var(--next-ink); flex-direction: column; font-size: clamp(36px, 9vw, 110px); gap: 10px; text-align: center; }
   .timer.over small { font-size: .4em; color: var(--muted); font-weight: 700; }
