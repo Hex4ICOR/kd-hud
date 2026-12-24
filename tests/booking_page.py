@@ -14,6 +14,9 @@ TODAY, LATER = [{"day": day, "start": "10:00", "end": "14:00", "taken": taken} f
 LIST = {"found": True, "today": "2026-12-09", "now": "12:00:00", "venue": VENUE, "days": [TODAY, LATER], "upcoming": [TODAY, LATER],
         "day": {**TODAY, "waiting": 1, "chair_busy": True, "chair_free_in_sec": 300}}
 TIME = "#slots [data-t='13:20']"
+MIDDLE = "el => { const r = el.getBoundingClientRect(); return [r.left, r.top + r.height / 2]; }"
+# Three people already wait on the iPad, so its board is full and only the list has room for a fourth.
+QUEUE = "fixture.slots = ['13:00', '13:20', '13:40'].map((t, i) => ({ id: 'q' + i, day_id: 'north-day', slot_time: t, status: 'waiting', initials: 'Q' + i }));"
 
 
 class BookingPage(motion.Moves):
@@ -46,30 +49,39 @@ class BookingPage(motion.Moves):
             self.page.check("#mail-on")
             self.page.fill("#mail", email)
 
+    def press_from(self, start, tap, lands):
+        """Press something, and check that the time sets off from where it was."""
+        here = self.page.locator(start).evaluate(MIDDLE)
+        self.press(tap)
+        self.page.locator(lands).wait_for(state="attached")
+        expect(self.page.locator(lands)).to_have_text("13:20")
+        self.freeze(0)
+        for was, now in zip(here, self.page.locator(lands).evaluate(MIDDLE)):
+            self.assertAlmostEqual(was, now, delta=1.5, msg=tap)
+
     def test_the_chosen_time_travels_to_the_question_and_into_the_list(self):
         self.open()
         self.page.evaluate("scrollTo(0, 120)")
-        middle = "el => { const r = el.getBoundingClientRect(); return [r.left, r.top + r.height / 2]; }"
         for tap, lands in ((TIME, "#ask-q [data-fly]"), ("#ask-back", TIME + " [data-fly]"), (TIME, "#ask-q [data-fly]"), ("#ask-go", "#bk-time [data-fly]")):
             if tap == "#ask-go":
                 self.page.fill("#ini", "zz")
-            here = self.page.locator("#ask-q [data-fly]" if tap.startswith("#ask") else TIME + " [data-fly]").evaluate(middle)
-            self.press(tap)
-            self.page.locator(lands).wait_for(state="attached")
-            expect(self.page.locator(lands)).to_have_text("13:20")
-            self.freeze(0)
-            for was, now in zip(here, self.page.locator(lands).evaluate(middle)):
-                self.assertAlmostEqual(was, now, delta=1.5, msg=tap)
+            self.press_from("#ask-q [data-fly]" if tap.startswith("#ask") else TIME + " [data-fly]", tap, lands)
             self.assertTrue(self.page.evaluate("[...document.querySelectorAll('.kd-ghost')].every(g => g.inert && g.ariaHidden === 'true' && !g.id && !g.querySelector('[id]'))"))
             self.assert_all_clear()
             self.assertEqual(self.page.evaluate("scrollY"), 120 if tap == "#ask-back" else 0)
         expect(self.page.locator("#bk-tag")).to_have_text("ZZ · on the list")
+        expect(self.page.locator("#h")).to_have_text("Chair massage at Fictional <North>")
         expect(self.page.locator("#bk-day")).to_have_text("Today at Fictional <North>")
         expect(self.page.locator("#bk-pay")).to_have_attribute("href", "https://pay.invalid/x?client_reference_id=north-20261209-1320-ZZ")
         expect(self.page.locator(TIME)).to_be_disabled()
 
-    def test_changing_your_mind_quickly_leaves_nothing_behind(self):
+    def test_changing_your_mind_quickly_turns_round_and_leaves_nothing_behind(self):
         self.open()
+        self.press(TIME)
+        self.freeze(130)
+        self.page.evaluate("document.querySelectorAll('.kd-ghost').forEach(g => { g.dataset.old = 1; })")
+        self.press_from("#ask-q [data-fly]", "#ask-back", TIME + " [data-fly]")
+        expect(self.page.locator("[data-old]")).to_have_count(0)
         for wait in (0, 90):
             for tap in ("#days button:last-child", "#days button:first-child", TIME, "#mail-on", "#mail-on", "#ask-back", TIME, "#mail-on", "#ask-back"):
                 self.press(tap)
@@ -78,12 +90,11 @@ class BookingPage(motion.Moves):
         self.assertEqual(self.page.evaluate("document.querySelectorAll('main [style]').length"), 0)
 
     def test_every_step_is_instant_with_reduce_motion_or_no_motion_files(self):
-        for self.blocked, options in (("", {"reduced_motion": "reduce"}), ("motion/", {}), ("booking.js", {}), ("stage.js", {}), ("screens.css", {})):
-            with self.subTest(self.blocked or "reduce"):
-                self.open(**options)
+        for self.blocked in ("", "motion/", "booking.js", "stage.js", "screens.css"):
+            with self.subTest(self.blocked or "Reduce Motion"):
+                self.open(reduced_motion="no-preference" if self.blocked else "reduce")
                 for tap in ("#days button:last-child", TIME, "#mail-on", "#ask-back"):
-                    self.press(tap)
-                    self.assertEqual(self.page.evaluate(motion.LEFT), 0, tap)
+                    self.assertEqual(self.page.evaluate(f"tap => {{ document.querySelector(tap).click(); return {motion.LEFT}; }}", tap), 0, tap)
                 expect(self.page.locator("#slots")).to_be_visible()
 
     def test_a_tap_survives_the_ten_second_refresh(self):
@@ -150,16 +161,16 @@ class BookingPage(motion.Moves):
 class OntoTheIPad(motion.Moves):
     def serve(self, route):
         if route.request.url.endswith("/vendor/supabase.js"):
-            return route.fulfill(body=states.FIXTURE, content_type="application/javascript")
+            return route.fulfill(body=states.FIXTURE + QUEUE, content_type="application/javascript")
         super().serve(route)
 
     def test_a_booking_from_the_link_comes_into_the_open_list(self):
         self.open(suite.BOARD, "#c-now")
         self.page.click("#b-list")
-        expect(self.page.locator("#list-rows .free")).to_have_count(6)
+        expect(self.page.locator("#list-rows .free")).to_have_count(3)
         self.page.clock.run_for(2000)
         self.assert_all_clear()
-        self.page.evaluate("""fixture.slots.push({ id: 'new', day_id: 'north-day', slot_time: '13:20', status: 'waiting', initials: 'ZZ' })""")
+        self.page.evaluate("""fixture.slots.push({ id: 'new', day_id: 'north-day', slot_time: '14:20', status: 'waiting', initials: 'ZZ' })""")
         self.page.clock.run_for(5100)
         row = self.page.locator("#list-rows [data-id='new']")
         expect(row).to_contain_text("ZZ")
