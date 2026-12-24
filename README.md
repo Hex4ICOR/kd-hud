@@ -96,3 +96,18 @@ not depend on a CDN on the day.
 In Sessions **Set-up**, adding a venue reuses the private Mac form address from your existing venues. If the Mac address is new or ambiguous, enter it once. Open **Connect this venue on the Mac** and confirm. The first saved form creates a secure folder named for the permanent venue ID. Renaming the venue keeps that folder. An existing venue with no form can be connected by entering the Mac form address in its settings.
 
 After the wellbeing form says **Saved**, tap **Back to Sessions board** to return to treatment. The booking keeps its place and payment status. **Next client** continues the sign-in or payment flow when the form is inside Sessions, and opens a fresh form when the form is on its own.
+
+### Screen changes
+
+A screen grows out of what you tapped and goes back into it. The panels are places and the
+initials are people: **Finish** shrinks the timer into NOW while the next person's initials move
+from the bar into NEXT, and a client's chosen time travels with them through sign-in.
+
+- `app.html` changes everything first, in one go, inside `change(...)`. `motion/screens.js` then
+  compares before and after and plays the move over the top, so a tap, a save or the timer never
+  waits for one. If the `motion/` files are missing, the app works the same with instant changes.
+- `data-fly="who:<slot id>"` marks something that may travel. The same value before and after means
+  the same person or time.
+- All lengths and curves are at the top of `motion/screens.css`: 150 ms, 250 ms, and 420 ms for a
+  whole panel. The device's Reduce Motion setting turns every move off.
+- Checks: `python3 tests/screen_motion.py` (Python Playwright, sample data only).

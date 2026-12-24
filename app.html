@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#1C1A18">
 <link rel="manifest" href="sessions.webmanifest">
 <link rel="stylesheet" href="promo/traverse-poster.css">
+<link rel="stylesheet" href="motion/screens.css">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <title>KnuckleDown Sessions</title>
@@ -31,7 +32,7 @@
   body {
     background: var(--bg); color: var(--ink);
     font-family: Montserrat, -apple-system, "Segoe UI", Roboto, sans-serif;
-    display: grid; grid-template-rows: auto 1fr auto; height: 100dvh;
+    display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); height: 100dvh;
     padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
              max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     gap: 14px; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
@@ -69,7 +70,7 @@
   .banner.show { display: block; }
   body.stale main { opacity: .45; filter: grayscale(.6); }
 
-  #session { display: none; grid-template-rows: auto 1fr auto auto; gap: 14px; min-height: 0; }
+  #session { display: none; grid-template: auto 1fr auto auto / minmax(0, 1fr); gap: 14px; min-height: 0; }
   body.in-session main { display: none; } body.in-session #session { display: grid; }
   body.no-day main, body.no-day #session { display: none; }
   #noday { display: none; align-content: center; justify-items: center; gap: 16px; text-align: center; overflow: auto; }
@@ -81,7 +82,7 @@
   .timer.soon { background: #8A5A12; }
   .timer.over { background: var(--panel); color: var(--next-ink); flex-direction: column; font-size: clamp(36px, 9vw, 110px); gap: 10px; text-align: center; }
   .timer.over small { font-size: .4em; color: var(--muted); font-weight: 700; }
-  .s-next { background: var(--next); color: var(--next-ink); border-radius: 18px; padding: 14px 20px; display: flex; gap: 18px; align-items: baseline; font-weight: 800; font-size: clamp(18px, 3vw, 30px); cursor: pointer; }
+  .s-next { background: var(--next); color: var(--next-ink); border-radius: 18px; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 0 18px; align-items: baseline; font-weight: 800; font-size: clamp(18px, 3vw, 30px); cursor: pointer; }
   .s-next b { font-size: 1.5em; font-weight: 900; }
   .actions { display: flex; gap: 12px; flex-wrap: wrap; }
   button { font: inherit; font-weight: 800; border: 0; border-radius: 14px; padding: 16px 22px; font-size: clamp(16px, 2.4vw, 22px); cursor: pointer; color: var(--ink); background: var(--panel); }
@@ -104,7 +105,7 @@
   .layer { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: none; flex-direction: column;
     padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); gap: 14px; }
   .layer.show { display: flex; }
-  .layer .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .layer .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
   .layer h1 { font-size: clamp(20px, 3.4vw, 30px); font-weight: 900; }
   .scroll { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: grid; gap: 14px; align-content: start; }
   .kd { color: var(--now); font-weight: 900; font-size: clamp(22px, 4vw, 36px); letter-spacing: .04em; }
@@ -126,7 +127,7 @@
 
   /* kiosk: what the client sees */
   #kiosk { z-index: 20; }
-  .k-mid { flex: 1; min-height: 0; display: grid; gap: 18px; align-content: center; justify-items: center; text-align: center; overflow: auto; }
+  .k-mid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: center; justify-items: center; text-align: center; overflow: auto; }
   .k-big { font-weight: 900; font-size: clamp(26px, 5vw, 48px); line-height: 1.1; text-wrap: balance; }
   .k-sub { color: var(--muted); font-size: clamp(15px, 2.4vw, 22px); max-width: 32em; }
   .k-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; width: 100%; max-width: 760px; }
@@ -134,10 +135,11 @@
   .k-slot small { display: block; font-size: .5em; font-weight: 700; color: var(--muted); }
   .k-slot.x { background: transparent; border: 1px dashed #3A3632; color: var(--done); }
   .k-slot.pick { background: var(--now); color: #fff; } .k-slot.pick small { color: #fff; }
-  #k-ini { text-align: center; font-weight: 900; font-size: clamp(40px, 8vw, 72px); letter-spacing: .1em; width: 5em; text-transform: uppercase; }
+  .k-ini { text-align: center; font-weight: 900; font-size: clamp(40px, 8vw, 72px); letter-spacing: .1em; width: 5em; text-transform: uppercase; }
   .qr { background: #fff; border-radius: 16px; padding: 16px; width: min(46vh, 70vw); }
   .qr svg { display: block; width: 100%; height: auto; }
   .price { font-weight: 900; font-size: clamp(36px, 7vw, 64px); }
+  .k-tick { width: clamp(72px, 12vw, 112px); fill: none; stroke: var(--ok); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
   .price small { font-size: .45em; color: var(--muted); font-weight: 700; }
 
   #form-view { z-index: 25; padding: 0; gap: 0; }
@@ -175,7 +177,7 @@
 </main>
 
 <section id="session">
-  <div class="s-who">IN THE CHAIR <b id="s-who"></b><span id="s-slot"></span></div>
+  <div class="s-who"><span>IN THE CHAIR</span> <b id="s-who"></b><span id="s-slot"></span></div>
   <div class="timer" id="timer">15:00</div>
   <div class="s-next" id="s-next"></div>
   <div class="actions"><button class="b-ghost" id="b-undo">Undo start</button><button class="b-primary" id="b-finish">Finish · show next</button></div>
@@ -263,6 +265,8 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="promo/traverse-poster.js"></script>
+<script src="motion/stage.js"></script>
+<script src="motion/screens.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -279,6 +283,10 @@
   // "Now" is always Glasgow time, whatever the device thinks.
   function lon() { const p = {}; fmtParts.formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute, hm: `${p.hour}:${p.minute}` }; }
   const niceDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  // Screens change at once inside change(); motion/screens.js then plays the move, and may be missing.
+  const change = window.KDMotion?.change || (fn => fn());
+  // Write only what is new, so a tap that straddles the one-second refresh keeps its target.
+  const setHTML = (el, html) => { if (el.kdHtml !== html) { el.kdHtml = html; el.innerHTML = html; } };
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
 
   // ---- data: the real database, or an in-memory sample for ?demo=1 --------
@@ -464,8 +472,8 @@
     try { const s = await save(() => DB.addSlot({ day_id: S.dayId, slot_time: time, initials: ini, source })); S.slots.push(s); render(); return s; }
     catch (e) { if (e && e.code === '23505') throw new Error('That time has just been taken. Pick another.'); throw new Error('Could not save. Check the connection and try again.'); }
   }
-  function start(slot) { const q = queue(); if (q.now && q.now.id !== slot.id) upd(q.now.id, { status: 'done', ended_at: new Date().toISOString() });
-    upd(slot.id, { status: 'now', started_at: new Date().toISOString(), ended_at: null }); }
+  const start = slot => change(() => { const q = queue(); if (q.now && q.now.id !== slot.id) upd(q.now.id, { status: 'done', ended_at: new Date().toISOString() });
+    upd(slot.id, { status: 'now', started_at: new Date().toISOString(), ended_at: null }); });
   const finish = slot => upd(slot.id, { status: 'done', ended_at: new Date().toISOString() });
 
   // ---- board ----------------------------------------------------------------
@@ -476,10 +484,19 @@
   function put(key, slot, emptyText, emptyTime) {
     $('t-' + key).textContent = slot ? T(slot.slot_time) : (emptyTime || '');
     $('w-' + key).textContent = slot ? slot.initials : emptyText;
+    // data-fly names who or what this is, so the same initials can travel to their next place.
+    $('t-' + key).dataset.fly = slot ? 'time:' + slot.id : ''; $('w-' + key).dataset.fly = slot ? 'who:' + slot.id : key + emptyText;
     $('c-' + key).classList.toggle('empty', !slot);
-    $('k-' + key).innerHTML = ticks(slot);
+    setHTML($('k-' + key), ticks(slot));
   }
+  // The screen moves only when somebody did, or time ran out. The one-second refresh just repaints.
+  let scene = '';
   function render() {
+    const q = queue(), v = venue(), was = scene;
+    scene = S.lastOk ? [!day(), q.now?.id, q.next?.id, q.then?.id, q.now && v && leftOf(q.now, v) <= 0].join() : '';
+    if (was && was !== scene) change(paint); else paint();
+  }
+  function paint() {
     const L = lon(); $('clock').textContent = L.hm;
     const d = day(), v = venue(), q = queue(), free = nextFree();
     document.body.classList.toggle('no-day', S.signedIn && !d && !!S.lastOk);
@@ -503,17 +520,19 @@
     if ($('list').classList.contains('show')) renderList();
     promo.update();
   }
+  const leftOf = (s, v) => (s.started_at ? Date.parse(s.started_at) : Date.now()) + v.session_min * 60000 - Date.now();
   function renderSession(q, v) {
     const s = q.now; document.body.classList.toggle('in-session', !!s && !!v);
     if (!s || !v) return;
-    const startMs = s.started_at ? Date.parse(s.started_at) : Date.now(), left = startMs + v.session_min * 60000 - Date.now(), t = $('timer');
-    $('s-who').textContent = s.initials; $('s-slot').textContent = T(s.slot_time) + ' slot';
+    const left = leftOf(s, v), t = $('timer');
+    $('s-who').textContent = s.initials; $('s-who').dataset.fly = 'who:' + s.id; $('s-slot').dataset.fly = 'slot:' + s.id; $('s-slot').textContent = T(s.slot_time) + ' slot';
     const nx = q.next, bar = $('s-next');
-    bar.innerHTML = nx ? `NEXT <b>${esc(nx.initials)}</b> ${T(nx.slot_time)} <span class="tick">${ticks(nx).replace('<br>', ' · ')}</span>` : 'NEXT <b>—</b> nobody waiting';
+    setHTML(bar, nx ? `<span>NEXT</span> <b data-fly="who:${esc(nx.id)}">${esc(nx.initials)}</b> <span>${T(nx.slot_time)}</span> <span class="tick">${ticks(nx).replace('<br>', ' · ')}</span>`
+      : '<span>NEXT</span> <b>—</b> <span>nobody waiting</span>');
     bar.style.display = left > 0 ? '' : 'none';
-    if (left > 0) { const m = Math.floor(left / 60000), sec = Math.floor(left % 60000 / 1000); t.className = 'timer' + (left <= 120000 ? ' soon' : ''); t.textContent = m + ':' + pad(sec); }
+    if (left > 0) { const m = Math.floor(left / 60000), sec = Math.floor(left % 60000 / 1000); t.className = 'timer' + (left <= 120000 ? ' soon' : ''); setHTML(t, m + ':' + pad(sec)); }
     else { const m = Math.floor(-left / 60000); t.className = 'timer over';
-      t.innerHTML = (nx ? `Next: ${esc(nx.initials)}` : "Time's up") + `<small>${nx ? T(nx.slot_time) + ' · ' : ''}time's up${m ? ' ' + m + ' min ago' : ''}</small>`; }
+      setHTML(t, (nx ? `<span><span>Next: </span><span data-fly="who:${esc(nx.id)}">${esc(nx.initials)}</span></span>` : "Time's up") + `<small>${nx ? T(nx.slot_time) + ' · ' : ''}time's up${m ? ' ' + m + ' min ago' : ''}</small>`); }
   }
 
   // ---- person options -------------------------------------------------------
@@ -521,11 +540,11 @@
   // anything that does not apply right now is greyed out instead of disappearing.
   let personId = null;
   function person(slot) {
-    if (!slot) return; personId = slot.id; renderPerson(); const dlg = $('dlg'); if (!dlg.open) dlg.showModal();
+    if (!slot) return; personId = slot.id; renderPerson(); const dlg = $('dlg'); if (!dlg.open) change(() => dlg.showModal());
   }
   function renderPerson() {
-    const slot = S.slots.find(x => x.id === personId), v = venue(), dlg = $('dlg'); if (!slot || !v || slot.status === 'cancelled') { if (dlg.open) dlg.close(); return; }
-    const st = slot.status, charge = v.price_pence > 0, close = fn => () => { dlg.close(); fn(); };
+    const slot = S.slots.find(x => x.id === personId), v = venue(), dlg = $('dlg'); if (!slot || !v || slot.status === 'cancelled') { if (dlg.open) change(() => dlg.close()); return; }
+    const st = slot.status, charge = v.price_pence > 0, close = fn => () => change(() => { dlg.close(); fn(); });
     $('dlg-title').textContent = `${slot.initials} · ${T(slot.slot_time)}`;
     $('dlg-text').textContent = { waiting: 'Waiting.', now: 'In the chair now.', done: 'Done.', noshow: 'Marked as no-show.' }[st] || '';
     const mk = (label, cls, fn, off) => { const el = document.createElement('button'); el.innerHTML = label; el.className = cls; el.disabled = !!off; el.onclick = fn; return el; };
@@ -541,12 +560,12 @@
       mk('Show pay code', 'b-ghost', close(() => kiosk('pay', slot)), !charge || !v.pay_url),
       mk('No-show', 'b-ghost', close(() => upd(slot.id, { status: 'noshow' })), st !== 'waiting'),
       mk('Remove from list', 'b-ghost', close(() => upd(slot.id, { status: 'cancelled' })), st === 'now'),
-      mk('Close', 'b-small wide', () => dlg.close()));
+      mk('Close', 'b-small wide', close(() => {})));
   }
   let addTime = null;
-  function askAdd(time) { addTime = time; $('add-title').textContent = `Add to ${time}`; $('add-ini').value = ''; $('add-msg').textContent = ''; $('add').showModal(); setTimeout(() => $('add-ini').focus(), 50); }
-  $('add-no').onclick = () => $('add').close();
-  $('add-yes').onclick = async () => { try { await addSlot(addTime, $('add-ini').value, 'kenn'); $('add').close(); } catch (e) { $('add-msg').textContent = e.message; } };
+  function askAdd(time) { addTime = time; $('add-title').textContent = `Add to ${time}`; $('add-ini').value = ''; $('add-msg').textContent = ''; change(() => $('add').showModal()); setTimeout(() => $('add-ini').focus(), 50); }
+  $('add-no').onclick = () => change(() => $('add').close());
+  $('add-yes').onclick = async () => { try { await addSlot(addTime, $('add-ini').value, 'kenn'); change(() => $('add').close()); } catch (e) { $('add-msg').textContent = e.message; } };
   $('add-ini').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('add-yes').click(); } });
   const cardTap = key => () => { if (!day()) return; const q = queue(), s = q[key] || (key === 'now' ? q.next : null); if (s) person(s); else if (nextFree()) kiosk('pick'); };
   $('c-now').onclick = cardTap('now'); $('c-next').onclick = cardTap('next'); $('c-then').onclick = cardTap('then');
@@ -556,44 +575,48 @@
 
   // ---- the whole day ----------------------------------------------------------
   function renderList() {
-    const d = day(), v = venue(); if (!d || !v) { $('list-rows').innerHTML = '<p class="k-sub">No session today.</p>'; return; }
+    const d = day(), v = venue(); if (!d || !v) { setHTML($('list-rows'), '<p class="k-sub">No session today.</p>'); return; }
     $('list-title').textContent = `${v.name} · ${niceDay(d.day)}`;
     const L = lon(), by = {}; live().forEach(s => by[T(s.slot_time)] = s);
     const times = [...new Set(slotTimes(d, v).concat(Object.keys(by)))].sort();
-    $('list-rows').innerHTML = times.map(t => { const s = by[t], past = d.day === L.day && toMin(t) + v.session_min < L.min;
+    setHTML($('list-rows'), times.map(t => { const s = by[t], past = d.day === L.day && toMin(t) + v.session_min < L.min;
       if (!s) return `<div class="row free${past ? ' past' : ''}" data-free="${t}"><span class="t">${t}</span><span>free</span><span class="s">tap to add</span></div>`;
       const st = { waiting: 'waiting', now: 'in the chair', done: 'done', noshow: 'no-show' }[s.status];
-      return `<div class="row is-${s.status}" data-id="${esc(s.id)}"><span class="t">${t}</span><span class="w">${esc(s.initials)}</span><span>${st}</span><span class="s">${s.screened ? '✓ screened' : 'not screened'}${v.price_pence > 0 ? (s.paid ? ' · ✓ paid' : ' · not paid') : ''}</span></div>`; }).join('');
+      return `<div class="row is-${s.status}" data-id="${esc(s.id)}"><span class="t">${t}</span><span class="w">${esc(s.initials)}</span><span>${st}</span><span class="s">${s.screened ? '✓ screened' : 'not screened'}${v.price_pence > 0 ? (s.paid ? ' · ✓ paid' : ' · not paid') : ''}</span></div>`; }).join(''));
   }
   $('list-rows').onclick = e => { const r = e.target.closest('.row'); if (!r) return; if (r.dataset.free) askAdd(r.dataset.free); else person(S.slots.find(s => s.id === r.dataset.id)); };
-  $('b-list').onclick = () => { renderList(); $('list').classList.add('show'); };
-  $('list-close').onclick = () => $('list').classList.remove('show');
+  $('b-list').onclick = () => change(() => { renderList(); $('list').classList.add('show'); });
+  $('list-close').onclick = () => change(() => $('list').classList.remove('show'));
 
   // ---- press and hold: a tap by a client does nothing -------------------------
   function holdable(el, fn) { let t = null;
     el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('holding'); t = setTimeout(() => { el.classList.remove('holding'); fn(); }, 1200); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { clearTimeout(t); el.classList.remove('holding'); })); }
-  $('b-cover').onclick = () => $('cover').classList.add('show');
-  holdable($('cover'), () => $('cover').classList.remove('show'));
+  $('b-cover').onclick = () => change(() => $('cover').classList.add('show'));
+  holdable($('cover'), () => change(() => $('cover').classList.remove('show')));
 
   // ---- client sign-in: pick a time, initials, form, pay -----------------------
   const K = { step: null, slot: null, time: null };
-  function kiosk(step, slot) { K.step = step; K.slot = slot || null; K.time = null; $('kiosk').classList.add('show'); renderKiosk(); }
-  const closeKiosk = () => { $('kiosk').classList.remove('show'); K.step = null; K.slot = null; K.time = null; render(); };
+  const kiosk = (step, slot) => change(() => { K.step = step; K.slot = slot || null; K.time = null; $('kiosk').classList.add('show'); renderKiosk(); });
+  const closeKiosk = () => change(() => { $('kiosk').classList.remove('show'); K.step = null; K.slot = null; K.time = null; render(); });
   holdable($('k-hold'), closeKiosk);
   function afterForm() { const v = venue(), s = K.slot && S.slots.find(x => x.id === K.slot.id);
     if (s && v && v.price_pence > 0 && v.pay_url && !s.paid) { K.step = 'pay'; $('kiosk').classList.add('show'); renderKiosk(); } else if ($('kiosk').classList.contains('show')) { K.step = 'done'; renderKiosk(); } }
-  function renderKiosk() {
+  const renderKiosk = () => change(paintKiosk);
+  // The client's time is the one thing on every step, so it travels from step to step.
+  const flyTime = time => `<span data-fly="slot:${time}">${time}</span>`;
+  function paintKiosk() {
     const d = day(), v = venue(), mid = $('k-mid'); if (!d || !v) return closeKiosk();
+    mid.dataset.step = K.step;
     const price = v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(v.price_pence % 100 ? 2 : 0) : '';
     if (K.step === 'pick') {
       const L = lon(), taken = new Set(live().map(s => T(s.slot_time))), nf = nextFree();
       const cells = slotTimes(d, v).filter(t => toMin(t) + v.session_min > L.min).map(t => taken.has(t) ? `<button class="k-slot x" disabled>${t}<small>taken</small></button>`
-        : `<button class="k-slot${t === nf ? ' pick' : ''}" data-t="${t}">${t}<small>${t === nf ? 'next free' : 'free'}</small></button>`).join('');
+        : `<button class="k-slot${t === nf ? ' pick' : ''}" data-t="${t}">${flyTime(t)}<small>${t === nf ? 'next free' : 'free'}</small></button>`).join('');
       mid.innerHTML = `<div class="k-big">Pick a time for your ${v.session_min}-minute massage</div><div class="k-slots">${cells || '<p class="k-sub">No times left today.</p>'}</div><div class="k-sub">Booked already? Tell Kenn your time.</div>`;
       mid.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { K.time = b.dataset.t; K.step = 'ini'; renderKiosk(); });
     } else if (K.step === 'ini') {
-      mid.innerHTML = `<div class="k-big">${K.time}. Your initials?</div><input id="k-ini" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your initials"><div class="msg" id="k-msg"></div>
+      mid.innerHTML = `<div class="k-big">${flyTime(K.time)}<span>. Your initials?</span></div><input id="k-ini" class="k-ini" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your initials"><div class="msg" id="k-msg"></div>
         <div class="actions"><button class="b-ghost" id="k-back">Back</button><button class="b-primary" id="k-go">Continue</button></div>`;
       const go = async () => { $('k-go').disabled = true;
         try { K.slot = await addSlot(K.time, $('k-ini').value, 'ipad'); if (v.form_url) openForm(K.slot, afterForm); else afterForm(); }
@@ -603,22 +626,24 @@
       setTimeout(() => $('k-ini') && $('k-ini').focus(), 50);
     } else if (K.step === 'pay') {
       const s = K.slot; const qr = qrcode(0, 'M'); qr.addData(v.pay_url); qr.make();
-      mid.innerHTML = `<div class="price">${price} <small>${v.session_min} minutes · ${T(s.slot_time)}</small></div><div class="qr">${qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
+      mid.innerHTML = `<div class="price"><span>${price}</span> <small><span>${v.session_min} minutes · </span>${flyTime(T(s.slot_time))}</small></div><div class="qr">${qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true })}</div>
         <div class="k-sub">Point your phone camera at the code and pay. Then show Kenn the confirmation screen.</div>
         <div class="actions"><button class="hold" id="k-paid">Kenn: hold to confirm paid</button><button class="hold" id="k-later">Kenn: hold for pay later</button></div>`;
       holdable($('k-paid'), () => { upd(s.id, { paid: true }); K.step = 'done'; renderKiosk(); });
       holdable($('k-later'), () => { K.step = 'done'; renderKiosk(); });
     } else if (K.step === 'done') {
-      const s = K.slot; mid.innerHTML = `<div class="k-big">You're in${s ? ' for ' + T(s.slot_time) : ''}.</div><div class="k-sub">Please hand the iPad back to Kenn.</div>${v.form_url ? '' : '<div class="k-sub" style="font-size:13px;opacity:.7">Kenn: no wellbeing form address is set for this venue yet (Set-up).</div>'}`;
+      const s = K.slot; mid.innerHTML = `<svg class="k-tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" pathLength="1" transform="rotate(-90 32 32)"/><path d="M19 33l9 9 17-19" pathLength="1"/></svg>
+        <div class="k-big"><span>You're in${s ? ' for ' : ''}</span>${s ? flyTime(T(s.slot_time)) : ''}<span>.</span></div><div class="k-sub">Please hand the iPad back to Kenn.</div>${v.form_url ? '' : '<div class="k-sub" style="font-size:13px;opacity:.7">Kenn: no wellbeing form address is set for this venue yet (Set-up).</div>'}`;
     }
   }
   $('b-signin').onclick = () => { if (day()) kiosk('pick'); };
 
   // ---- wellbeing form, framed from the Mac (same three words as before) -------
   let frame = null, formSlot = null, formDone = null, formSaved = false, readyT = null;
-  function removeFrame() { clearTimeout(readyT); if (frame) { frame.remove(); frame = null; } }
-  function closeForm() { const cb = formDone; removeFrame(); $('form-view').classList.remove('show'); $('form-fail').classList.remove('show'); formDone = null; if (cb) cb(); else render(); }
-  function openForm(slot, done) {
+  const formWaiting = on => $('form-slot').classList.toggle('waiting', on);
+  function removeFrame() { clearTimeout(readyT); formWaiting(false); if (frame) { frame.remove(); frame = null; } }
+  const closeForm = () => change(() => { const cb = formDone; removeFrame(); $('form-view').classList.remove('show'); $('form-fail').classList.remove('show'); formDone = null; if (cb) cb(); else render(); });
+  const openForm = (slot, done) => change(() => {
     const v = venue(); if (!v || !v.form_url) { if (done) done(); return; }
     removeFrame(); formSlot = slot; formDone = done; formSaved = false;
     $('form-board').hidden = true;
@@ -626,14 +651,15 @@
     $('form-msg').textContent = 'Wellbeing screen'; $('form-fail').classList.remove('show');
     frame = document.createElement('iframe'); frame.title = 'Wellbeing screen'; frame.referrerPolicy = 'no-referrer';
     frame.src = v.form_url + (v.form_url.includes('?') ? '&' : '?') + 'hud=1';
+    frame.onload = () => formWaiting(false); formWaiting(true);
     $('form-slot').appendChild(frame); $('form-view').classList.add('show');
-    readyT = setTimeout(() => $('form-fail').classList.add('show'), 8000);
-  }
+    readyT = setTimeout(() => { formWaiting(false); $('form-fail').classList.add('show'); }, 8000);
+  });
   window.addEventListener('message', e => {
     const v = venue(); if (!frame || e.source !== frame.contentWindow || !v || !v.form_url) return;
     let origin = ''; try { origin = new URL(v.form_url).origin; } catch (_) {} if (e.origin !== origin) return;
     const ev = e.data && e.data.kdHud;
-    if (ev === 'ready') { clearTimeout(readyT); $('form-fail').classList.remove('show'); }
+    if (ev === 'ready') { clearTimeout(readyT); formWaiting(false); $('form-fail').classList.remove('show'); }
     if (ev === 'saved') {
       formSaved = true;
       if (formSlot) upd(formSlot.id, { screened: true });
@@ -646,8 +672,7 @@
   holdable($('form-hold'), closeForm);
   $('form-board').onclick = () => {
     if (!formSaved || !frame) return;
-    closeKiosk();
-    closeForm();
+    change(() => { closeKiosk(); closeForm(); });
     $('b-signin').focus();
   };
   $('fail-retry').onclick = () => openForm(formSlot, formDone);
@@ -749,7 +774,7 @@
     }
   }
   async function loadWeekly() { try { S.weekly = await DB.weekly(); } catch (_) { S.weekly = null; } }
-  const openSetup = async () => { renderSetup(); $('setup').classList.add('show'); await loadWeekly(); renderSetup(); };
+  const openSetup = async () => { change(() => { renderSetup(); $('setup').classList.add('show'); }); await loadWeekly(); renderSetup(); };
   function openLinkedVenue() {
     const id = new URLSearchParams(location.hash.slice(1)).get('venue');
     if (!id || !S.signedIn) return;
@@ -762,7 +787,7 @@
     element.hidden = false;
     element.scrollIntoView({ block: 'nearest' });
   }
-  $('b-setup').onclick = openSetup; $('setup-close').onclick = () => $('setup').classList.remove('show');
+  $('b-setup').onclick = openSetup; $('setup-close').onclick = () => change(() => $('setup').classList.remove('show'));
   $('setup-body').addEventListener('click', async e => {
     const link = e.target.closest('a.venue-connect');
     if (link && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
@@ -839,7 +864,7 @@
     catch (err) { $('nd-msg').textContent = err && err.code === '23505' ? 'That venue already has a session today. Open Set-up to use it.' : 'Could not save. Check the connection.'; } };
 
   // ---- sign-in and start-up -----------------------------------------------------
-  async function checkSession() { let s = null; try { s = await DB.session(); } catch (_) {} S.signedIn = !!s; $('login').classList.toggle('show', !s); return s; }
+  async function checkSession() { let s = null; try { s = await DB.session(); } catch (_) {} S.signedIn = !!s; if ($('login').classList.contains('show') !== !s) change(() => $('login').classList.toggle('show', !s)); return s; }
   $('login-form').onsubmit = async e => { e.preventDefault(); $('li-go').disabled = true; $('li-msg').textContent = 'Signing in…';
     try { await DB.signIn($('li-email').value.trim(), $('li-pass').value); $('li-pass').value = ''; $('li-msg').textContent = ''; await checkSession(); await poll(true); openLinkedVenue(); }
     catch (err) { $('li-msg').textContent = /Invalid login/i.test(err.message || '') ? 'Wrong email or password.' : /Failed to fetch|NetworkError|Load failed/i.test(err.message || '') ? 'No connection. Check the Wi-Fi and try again.' : 'Could not sign in: ' + (err.message || 'check the connection'); }
