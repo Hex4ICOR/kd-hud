@@ -24,7 +24,10 @@ window.KDVenues = (() => {
   const lon = () => { const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: KD.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { today: `${p.year}-${p.month}-${p.day}`, now: `${p.hour}:${p.minute}:00` }; };
   const pounds = pence => pence > 0 ? '£' + (pence / 100).toFixed(pence % 100 ? 2 : 0) : '';
-  // Hands over a calendar file for one visit, with a reminder so many minutes ahead.
+  // Hands over a small file, such as a contact card, or a calendar entry with a reminder so many minutes ahead.
+  function save(name, type, text) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); a.remove();
+  }
   function calendar({ id, day, time, minutes, title, where, note, ahead }) {
     const d = day.replace(/-/g, ''), at = m => hm(m).replace(':', '') + '00', st = at(toMin(time)), plain = s => s.replace(/[\\,;]/g, '\\$&');
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KnuckleDown//Sessions//EN', 'BEGIN:VEVENT',
@@ -32,8 +35,7 @@ window.KDVenues = (() => {
       'DTSTART;TZID=Europe/London:' + d + 'T' + st, 'DTEND;TZID=Europe/London:' + d + 'T' + at(toMin(time) + minutes),
       'SUMMARY:' + plain(title), 'LOCATION:' + plain(where), 'DESCRIPTION:' + plain(note),
       'BEGIN:VALARM', 'TRIGGER:-PT' + ahead + 'M', 'ACTION:DISPLAY', 'DESCRIPTION:' + plain(title), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
-    a.download = 'knuckledown-' + d + '-' + st.slice(0, 4) + '.ics'; document.body.append(a); a.click(); a.remove();
+    save('knuckledown-' + d + '-' + st.slice(0, 4) + '.ics', 'text/calendar', ics);
   }
   // Every time in a day, taken or not. One stays until its session would be over.
   const times = (day, v, today, now) => {
@@ -74,5 +76,5 @@ window.KDVenues = (() => {
     const inside = `<b data-fly="v ${esc(v.slug)}">${esc(v.name)}</b><span class="when">${here ? '<i class="dot"></i>' : ''}<span>${esc(when)}</span></span>${more ? `<span class="more">${esc(more)}</span>` : ''}`;
     return d ? `<a class="place${here ? ' here' : ''}" data-v="${esc(v.slug)}" href="${esc(href)}">${inside}</a>` : `<div class="place none">${inside}</div>`;
   }
-  return { rpc, signUp, calendar, live, sample, card, times, toMin, hm, esc, niceDay, lon, pounds };
+  return { rpc, signUp, save, calendar, live, sample, card, times, toMin, hm, esc, niceDay, lon, pounds };
 })();
