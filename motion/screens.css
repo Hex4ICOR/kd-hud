@@ -25,8 +25,8 @@ main.moving .card { overflow: visible; }
 
 @media (prefers-reduced-motion: no-preference) {
   /* A press answers at once. */
-  .card, .row, .s-next, button, .pay { transition: transform var(--kd-motion-fast) var(--kd-ease-move), filter var(--kd-motion-fast); }
-  .card:active, .row:active, .s-next:active, .b-primary:active, .go:active, .pay:active { transform: scale(.985); }
+  .card, .row, .place, .s-next, button, .pay { transition: transform var(--kd-motion-fast) var(--kd-ease-move), filter var(--kd-motion-fast); }
+  .card:active, .row:active, a.place:active, .s-next:active, .b-primary:active, .go:active, .pay:active { transform: scale(.985); }
   button:not(.b-primary, .go):active { transform: scale(.96); }
 
   /* The two-minute warning, and the board going stale, ease over instead of snapping. */
@@ -54,6 +54,7 @@ main.moving .card { overflow: visible; }
 
   /* The booking page: a day picked, a time just taken, the chair free again, the box ticked. */
   .days { scroll-behavior: smooth; }
+  #b-where { animation: kd-fade var(--kd-motion-default) ease; }
   .days button, .slots button, .live, .offer input { transition: transform var(--kd-motion-fast) var(--kd-ease-move),
     background var(--kd-motion-default), color var(--kd-motion-default), border-color var(--kd-motion-default); }
 
