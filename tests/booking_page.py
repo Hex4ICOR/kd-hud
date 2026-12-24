@@ -1,4 +1,4 @@
-"""Exercise the booking link: pick a time, initials, pay; the optional email offer; and the iPad list it lands on."""
+"""Exercise the booking link: pick a venue, a time, initials, pay; the optional email offer; and the iPad list it lands on."""
 import json
 import unittest
 
@@ -13,30 +13,50 @@ VENUE = {"name": "Fictional <North>", "blurb": "Sample", "where": "By the door",
 TODAY, LATER = [{"day": day, "start": "10:00", "end": "14:00", "taken": taken} for day, taken in (("2026-12-09", ["12:20"]), ("2027-01-07", []))]
 LIST = {"found": True, "today": "2026-12-09", "now": "12:00:00", "venue": VENUE, "days": [TODAY, LATER], "upcoming": [TODAY, LATER],
         "day": {**TODAY, "waiting": 1, "chair_busy": True, "chair_free_in_sec": 300}}
+# What the website and the booking page may show: names, days, and how many times are free.
+VENUES = {"today": "2026-12-09", "now": "12:00:00", "venues": [
+    {"slug": slug, "name": name, "where": "By the door", "price_pence": 1500, "session_min": 15,
+     "days": [{"day": day, "start": "10:00", "end": "14:00", "open": 5, "busy": False}] if day else []}
+    for slug, name, day in (("north", "Fictional <North>", "2026-12-09"), ("south", "Fictional South", "2027-01-07"), ("east", "Fictional East", None))]}
 TIME = "#slots [data-t='13:20']"
 MIDDLE = "el => { const r = el.getBoundingClientRect(); return [r.left, r.top + r.height / 2]; }"
 # Three people already wait on the iPad, so its board is full and only the list has room for a fourth.
 QUEUE = "fixture.slots = ['13:00', '13:20', '13:40'].map((t, i) => ({ id: 'q' + i, day_id: 'north-day', slot_time: t, status: 'waiting', initials: 'Q' + i }));"
 
 
-class BookingPage(motion.Moves):
+class Booking(motion.Moves):
     size = {"width": 390, "height": 700}
 
     def setUp(self):
         super().setUp()
         self.sent, self.list, self.answer, self.sign_up = [], json.loads(json.dumps(LIST)), {"ok": True}, 200
+        self.venues, self.held, self.waiting = json.loads(json.dumps(VENUES)), (), []
 
     def serve(self, route):
         what = route.request.url.rsplit("/", 1)[-1]
         if ".supabase.co/" not in route.request.url:
             return super().serve(route)
-        body = route.request.post_data_json
+        if what in self.held:                                  # an answer that is slow to come
+            return self.waiting.append(route)
+        self.reply(route, what, route.request.post_data_json)
+
+    def reply(self, route, what, body):
+        if what == "sess_venues_public":
+            return route.fulfill(json=self.venues) if self.venues else route.fulfill(status=500)
         if what == "sess_public":
-            return route.fulfill(json=self.list)
+            name = next((v["name"] for v in VENUES["venues"] if v["slug"] == body["p_slug"]), None)
+            return route.fulfill(json={**self.list, "venue": {**VENUE, "name": name}} if name else {"found": False})
         self.sent.append((what, body))
         if what == "sess_public_join":
             return route.fulfill(json={"day": body["p_day"], "time": body["p_time"], **self.answer})
         route.fulfill(status=self.sign_up, json={"ok": self.sign_up == 200}, headers={"access-control-allow-origin": "*"})
+
+    def let_go(self):
+        """The slow answers come at last."""
+        self.page.wait_for_timeout(50)
+        self.held, waiting, self.waiting = (), self.waiting, []
+        for route in waiting:
+            self.reply(route, route.request.url.rsplit("/", 1)[-1], route.request.post_data_json)
 
     def open(self, **options):
         super().open(PAGE + "?v=north", "#slots button", **options)
@@ -59,6 +79,7 @@ class BookingPage(motion.Moves):
         for was, now in zip(here, self.page.locator(lands).evaluate(MIDDLE)):
             self.assertAlmostEqual(was, now, delta=1.5, msg=tap)
 
+class BookingPage(Booking):
     def test_the_chosen_time_travels_to_the_question_and_into_the_list(self):
         self.open()
         self.page.evaluate("scrollTo(0, 120)")
@@ -165,6 +186,142 @@ class BookingPage(motion.Moves):
         self.assertEqual([self.page.input_value(field) for field in ("#ini", "#mail")], ["zz", "zz@example.com"])
 
 
+class PickingAVenue(Booking):
+    SOUTH, NAME = "[data-v='south']", "#h [data-fly]"
+
+    def open(self, address=PAGE, ready=".place", **options):
+        motion.Moves.open(self, address, ready, **options)
+        self.assert_all_clear()
+
+    def assert_travels(self, start, press, lands):
+        """Something pressed sends the venue's name off from where it was."""
+        here = self.page.locator(start).evaluate(MIDDLE)
+        self.page.evaluate(press)
+        self.page.locator(lands).wait_for()
+        self.freeze(0)
+        for was, now in zip(here, self.page.locator(lands).evaluate(MIDDLE)):
+            self.assertAlmostEqual(was, now, delta=1.5, msg=press)
+        self.assertTrue(self.page.evaluate("[...document.querySelectorAll('.kd-ghost')].every(g => g.inert || !g.childNodes.length)"))
+        self.assert_all_clear()
+
+    def test_a_venue_opens_into_its_page_and_goes_back_into_the_list(self):
+        self.open()
+        expect(self.page.locator("#h")).to_have_text("Pick your venue")
+        self.assertEqual(self.page.locator(".place .when").all_text_contents(), ["Here today until 14:00", "Thursday 7 January, 10:00 to 14:00", "No days open yet"])
+        card = f".place{self.SOUTH} b"
+        for leave in ("document.querySelector('#b-where').click()", "history.back()"):
+            self.assert_travels(card, f"document.querySelector(\"{self.SOUTH}\").click()", self.NAME)
+            expect(self.page.locator("#h")).to_have_text("Chair massage at Fictional South")
+            expect(self.page.locator("#slots button").first).to_be_visible()
+            self.assertEqual(self.page.evaluate("location.search"), "?v=south")
+            self.assert_travels(self.NAME, leave, card)
+            expect(self.page.locator("#h")).to_have_text("Pick your venue")
+            self.assertEqual(self.page.evaluate("[location.search, history.length]"), ["", 3])
+        self.page.evaluate("history.forward()")
+        expect(self.page.locator(self.NAME)).to_have_text("Fictional South")
+
+    def test_a_link_to_one_venue_can_change_to_another(self):
+        self.open(PAGE + "?v=north", "#slots button")
+        self.page.click("#b-where")
+        self.page.click(self.SOUTH)
+        expect(self.page.locator(self.NAME)).to_have_text("Fictional South")
+        self.page.click("#slots .open")
+        expect(self.page.locator("#b-where")).to_be_hidden()   # one thing at a time
+        self.page.fill("#ini", "zz")
+        self.page.click("#ask-go")
+        expect(self.page.locator("#bk-day")).to_have_text("Today at Fictional South")
+        self.assertEqual(self.sent[0][1]["p_slug"], "south")
+
+    def test_the_times_may_come_while_the_venue_is_still_opening(self):
+        self.open()
+        self.held = ("sess_public",)
+        self.press(self.SOUTH)
+        self.freeze(60)
+        self.page.evaluate("document.querySelectorAll('.kd-ghost').forEach(g => { g.dataset.opening = 1; })")
+        opening = self.page.locator("[data-opening]").count()
+        expect(self.page.locator("#state")).to_have_text("Loading…")
+        self.let_go()
+        self.page.locator("#slots button").first.wait_for(state="attached")
+        self.assertGreater(opening, 0)
+        self.assertEqual(self.page.locator("[data-opening]").count(), opening)          # it goes on opening
+        self.assert_all_clear()
+
+    def test_a_booking_stays_with_its_venue_when_someone_moves_on(self):
+        self.open(PAGE + "?v=north", "#slots button")
+        self.held = ("sess_public_join",)
+        self.ask(email="zz@example.com")
+        self.press("#ask-go")
+        self.page.evaluate("history.pushState(null, '', '?v=south'); dispatchEvent(new PopStateEvent('popstate'))")
+        expect(self.page.locator(self.NAME)).to_have_text("Fictional South")
+        self.let_go()
+        self.page.wait_for_function("localStorage.getItem('kd-v-mine-north')")
+        expect(self.page.locator("#booked")).to_be_hidden()
+        self.assertEqual(self.page.evaluate("Object.keys(localStorage)"), ["kd-v-mine-north"])
+        self.assertEqual([(what, body.get("p_slug") or body["page_ref"]) for what, body in self.sent], [("sess_public_join", "north"), ("snn-signup", "north")])
+
+    def test_one_venue_goes_straight_in_and_one_with_no_days_cannot_be_opened(self):
+        self.open()
+        expect(self.page.locator(".place.none")).to_have_text("Fictional EastNo days open yet")
+        self.page.locator(".place.none").click()
+        expect(self.page.locator("#h")).to_have_text("Pick your venue")
+        self.venues["venues"] = self.venues["venues"][:1]
+        self.open(PAGE, "#slots button")
+        expect(self.page.locator(self.NAME)).to_have_text("Fictional <North>")
+        expect(self.page.locator("#b-where")).to_be_hidden()
+        self.venues["venues"] = []
+        self.open(PAGE, "#h")
+        expect(self.page.locator("#state")).to_have_text("No venues are open for booking just now. Check back soon.")
+
+    def test_a_list_that_does_not_load_is_asked_for_again(self):
+        self.venues = None
+        self.open(PAGE, "#state")
+        expect(self.page.locator("#state")).to_contain_text("this page retries by itself")
+        self.venues = VENUES
+        self.page.clock.run_for(10_500)
+        expect(self.page.locator(".place")).to_have_count(3)
+
+    def test_the_website_hands_over_the_name_and_nobody_else_can(self):
+        for sender, shown in (("https://knuckledown.app/", "Chair massage at Handed over"), ("https://elsewhere.invalid/", ""), (None, "")):
+            self.held = ("sess_public", "sess_venues_public")
+            self.page.goto("about:blank")
+            self.page.goto(PAGE + "?v=south#Handed%20over", referer=sender)
+            expect(self.page.locator("#h")).to_have_text(shown)
+            self.assertEqual(self.page.evaluate("location.hash"), "")
+            self.let_go()
+            expect(self.page.locator("#slots button").first).to_be_visible()
+            expect(self.page.locator(self.NAME)).to_have_text("Fictional South")
+
+    def test_picking_a_venue_is_instant_with_reduce_motion_or_no_motion_files(self):
+        for self.blocked in ("", "motion/", "booking.js", "stage.js", "screens.css"):
+            with self.subTest(self.blocked or "Reduce Motion"):
+                self.open(reduced_motion="no-preference" if self.blocked else "reduce")
+                self.assertEqual(self.page.evaluate(f"s => {{ document.querySelector(s).click(); return {motion.LEFT}; }}", self.SOUTH), 0)
+                expect(self.page.locator("#slots")).to_be_visible()
+                self.page.click("#b-where")
+                expect(self.page.locator(".place")).to_have_count(3)
+
+
+class OnTheWebsite(motion.Moves):
+    def test_a_venue_is_on_the_website_only_while_its_box_is_ticked(self):
+        self.open(suite.BOARD + "?demo=1", "#session")
+        self.press("#b-setup")
+        self.assert_all_clear()
+        self.page.locator("#setup-body summary").click()
+        for name, listed in (("Demo venue", True), ("Demo venue", False)):
+            box = self.page.get_by_label("Show on the website")
+            expect(box).to_be_checked(checked=listed)
+            expect(self.page.locator("#setup-body summary")).to_contain_text("on the website" if listed else name)
+            self.assertGreaterEqual(self.page.locator(".listed").bounding_box()["height"], 44)
+            box.set_checked(not listed)
+            self.page.get_by_role("button", name="Save " + name).click()
+            expect(self.page.get_by_text("Saved.", exact=True)).to_be_visible()
+        expect(self.page.get_by_label("Show on the website")).to_be_checked()
+        self.page.locator("#venue-form [name=name]").fill("Fictional West")
+        self.page.locator("#venue-form [name=mac_form]").fill("https://mac.invalid.ts.net/kd/screen")
+        self.page.get_by_role("button", name="Add venue").click()
+        expect(self.page.locator("details[open]").get_by_label("Show on the website")).not_to_be_checked()   # a new one starts off it
+
+
 class OntoTheIPad(motion.Moves):
     def serve(self, route):
         if route.request.url.endswith("/vendor/supabase.js"):
@@ -183,6 +340,22 @@ class OntoTheIPad(motion.Moves):
         expect(row).to_contain_text("ZZ")
         self.assertEqual(self.page.evaluate(f"{motion.MOVES}.filter(a => a.effect.target.dataset.id === 'new').length"), 2)
         self.assert_all_clear()
+
+    def test_set_up_tells_the_database_which_venues_are_on_the_website(self):
+        self.open(suite.BOARD, "#c-now")
+        self.page.evaluate("fixture.venues[1].listed = false")
+        self.page.clock.run_for(5100)
+        self.press("#b-setup")
+        self.assert_all_clear()
+        for name, sent in (("Fictional North", None), ("Fictional South", True)):      # North's row has no such box
+            self.page.locator("#setup-body summary", has_text=name).click()
+            box = self.page.locator("details[open]", has_text=name).get_by_label("Show on the website")
+            expect(box).to_have_count(0 if sent is None else 1)
+            if sent:
+                box.check()
+            self.page.get_by_role("button", name="Save " + name).click()
+            expect(self.page.get_by_text("Saved.", exact=True)).to_be_visible()
+            self.assertEqual(self.page.evaluate("[fixture.sent.name, fixture.sent.listed ?? null]"), [name, sent])
 
 
 if __name__ == "__main__":

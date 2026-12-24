@@ -6,17 +6,18 @@
 <meta name="theme-color" content="#1C1A18">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-180.png">
+<link rel="preload" href="fonts/Montserrat-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="look.css">
 <link rel="stylesheet" href="motion/screens.css">
 <title>KnuckleDown · Book a chair massage</title>
 <meta property="og:title" content="KnuckleDown · Book a chair massage">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://hex4icor.github.io/kd-hud/icon-512.png">
 <!--
-  KnuckleDown venue page: the link a venue forwards by email or WhatsApp.
+  KnuckleDown booking page: the link a venue forwards by email or WhatsApp, and where knuckledown.app sends people.
   One fixed address per venue (v.html?v=<venue>). Shows today's list or the next session day, and lets people
-  pick any session day in the next four weeks.
-  book.knuckledown.app serves this same file, from the kd-book repository. KD.venue in sessions-config.js there
-  names the venue to show when the link has none.
+  pick any session day in the next four weeks. With no venue in the link, people pick theirs first (venues.js).
+  book.knuckledown.app serves this same file, from the kd-book repository.
   It reads two things from the KnuckleDown database: which times are taken, and whether the chair is busy.
   It never receives initials or anything about anyone else. Booking sends initials and a time, nothing more.
   The email offer is separate and optional. Only a ticked box sends an address: to KnuckleDown's sign-up list, with
@@ -24,69 +25,34 @@
   Preview with sample data: v.html?demo=1
 -->
 <style>
-  :root { color-scheme: dark; --bg: #1C1A18; --panel: #2A2623; --ink: #F2EEEA; --muted: #A89E94; --now: #B85A1A; --next: #3A3632; --next-ink: #F0A868; --ok: #7BC47F; --warn: #F0A868; --done: #6F6862; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--ink); font-family: Montserrat, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45; -webkit-tap-highlight-color: transparent;
-    padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
-  main { max-width: 560px; margin: 0 auto; display: grid; gap: 16px; overflow-x: clip; }
-  main[data-step="ask"] > :not(.kd, #ask) { display: none; }   /* one thing at a time, as on the iPad */
-  .kd { color: var(--now); font-weight: 900; font-size: 26px; letter-spacing: .04em; }
-  h1 { font-size: clamp(26px, 7vw, 36px); font-weight: 900; line-height: 1.1; text-wrap: balance; }
-  h2 { font-size: 17px; font-weight: 800; }
-  p { color: var(--muted); }
-  .facts { display: flex; flex-wrap: wrap; gap: 8px; }
-  .fact { background: var(--panel); border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 14px; }
-  .live { border-radius: 16px; padding: 16px 18px; background: var(--panel); display: flex; gap: 12px; align-items: center; font-weight: 800; font-size: 17px; }
-  .live.busy { background: var(--now); color: #fff; }
-  .live.free { background: #24382A; color: #DDF3DE; }
-  .live small { display: block; font-weight: 600; opacity: .85; font-size: 14px; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; background: currentColor; flex: none; }
-  .live.busy .dot, .live.free .dot { animation: pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .3; } }
-  @media (prefers-reduced-motion: reduce) { .dot { animation: none !important; } }
-  .box { background: var(--panel); border-radius: 16px; padding: 18px; display: grid; gap: 12px; }
+  main { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; overflow-x: clip; }
+  /* One thing at a time, as on the iPad. */
+  main[data-step="wait"] > :not(.top, #h, #state), main[data-step="where"] > :not(.top, #h, #blurb, #places, #state),
+  main[data-step="ask"] > :not(.top, #ask), main:not([data-step="where"]) > #places { display: none; }
   .days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
   .days button { flex: none; font-size: 15px; padding: 10px 14px; white-space: nowrap; }
   .days button[aria-pressed="true"] { background: var(--now); color: #fff; }
   .days button small { font-size: 10px; }
   .days button[aria-pressed="true"] small { color: #fff; }
   .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
-  button { font: inherit; font-weight: 800; border: 0; border-radius: 12px; padding: 14px 8px; font-size: 18px; cursor: pointer; color: var(--ink); background: var(--next); font-variant-numeric: tabular-nums; }
-  button small { display: block; font-size: 11px; font-weight: 700; color: var(--next-ink); letter-spacing: .04em; text-transform: uppercase; }
-  button:disabled { background: transparent; border: 1px dashed #3A3632; color: var(--done); cursor: default; }
-  button:disabled small { color: var(--done); }
-  button.yours { background: var(--now); color: #fff; opacity: 1; border: 0; } button.yours small { color: #fff; }
-  button.go { background: var(--now); color: #fff; padding: 16px; width: 100%; } button.go:disabled { border: 0; opacity: .6; }
-  button.ghost { background: transparent; border: 1px solid #4A443F; color: var(--muted); padding: 12px; width: 100%; font-size: 15px; }
-  button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--next-ink); outline-offset: 2px; }
-  .field { font: inherit; font-size: 17px; color: var(--ink); background: var(--bg); border: 1px solid #4A443F; border-radius: 12px; padding: 12px 14px; width: 100%; }
+  .days small, .slots small { display: block; font-size: 11px; font-weight: 700; color: var(--next-ink); letter-spacing: .04em; text-transform: uppercase; }
+  .slots button:disabled small { color: var(--done); }
+  .slots button.yours { background: var(--now); color: #fff; opacity: 1; border: 0; } .slots button.yours small { color: #fff; }
   .ini { text-align: center; font-weight: 900; font-size: 34px; letter-spacing: .12em; text-transform: uppercase; }
   .q { font-size: clamp(25px, 6.8vw, 34px); font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
-  .offer { display: flex; gap: 14px; align-items: center; padding: 4px 0; font-weight: 700; line-height: 1.3; cursor: pointer; }
-  .offer small { display: block; margin-top: 2px; color: var(--muted); font-weight: 500; font-size: 14px; }
-  .offer input { appearance: none; -webkit-appearance: none; flex: none; width: 32px; height: 32px; border: 2px solid var(--muted); border-radius: 9px; cursor: pointer;
-    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%231C1A18' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5l4 4 8-9'/%3E%3C/svg%3E") no-repeat center / 0; }
-  .offer input:checked { background-color: var(--ok); border-color: var(--ok); background-size: 22px; }
-  .mail { display: grid; gap: 8px; font-size: 13px; }
-  .mail summary { color: var(--next-ink); font-weight: 700; cursor: pointer; padding: 4px 0; }
-  .msg { color: var(--warn); font-weight: 700; min-height: 1.3em; font-size: 14px; }
   .in { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .tag { color: var(--next-ink); font-weight: 800; font-size: 15px; letter-spacing: .04em; margin-bottom: 6px; }
   .big { font-weight: 900; font-size: clamp(44px, 14vw, 64px); line-height: 1; font-variant-numeric: tabular-nums; }
-  .k-tick { flex: none; width: clamp(64px, 20vw, 88px); fill: none; stroke: var(--ok); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
   ol { padding-left: 22px; display: grid; gap: 6px; font-weight: 600; }
-  a.pay { display: block; text-align: center; text-decoration: none; background: var(--now); color: #fff; font-weight: 800; font-size: 18px; border-radius: 12px; padding: 16px; }
-  a.pay small { display: block; font-size: 13px; font-weight: 600; opacity: .9; }
   .or { text-align: center; font-size: 15px; }
   ul { list-style: none; display: grid; gap: 6px; color: var(--muted); font-weight: 600; }
   ul b { color: var(--ink); }
   footer { color: var(--done); font-size: 13px; text-align: center; margin-top: 8px; }
-  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<main>
-  <div class="kd">KnuckleDown</div>
+<main data-step="wait">
+  <div class="top"><a class="kd" href="https://knuckledown.app">KnuckleDown</a><button class="ghost slim" id="b-where" type="button" hidden>Change venue</button></div>
   <section class="box" id="booked" hidden aria-live="polite">
     <div class="in">
       <div><div class="tag" id="bk-tag"></div><h2>You're in at</h2><div class="big" id="bk-time"></div><p id="bk-day"></p></div>
@@ -97,14 +63,15 @@
       <li>Kenn does a quick wellbeing form with you on his iPad.</li>
       <li>Sit down for your 15 minutes.</li>
     </ol>
-    <a class="pay" id="bk-pay" href="#" target="_blank" rel="noopener" hidden></a>
+    <a class="go pay" id="bk-pay" href="#" target="_blank" rel="noopener" hidden></a>
     <p class="or" id="bk-or"></p>
     <button class="ghost" id="bk-ics" type="button">Add to calendar</button>
     <p id="bk-news" hidden></p>
     <p>Can't make it? Tell Kenn or the venue so someone else can have the time.</p>
   </section>
-  <h1 id="h">Seated chair massage</h1>
+  <h1 id="h"></h1>
   <p id="blurb"></p>
+  <div class="places" id="places" data-parts></div>
   <div class="facts" id="facts"></div>
   <div class="live" id="live" hidden><span class="dot"></span><span id="live-text"></span></div>
   <section class="box" id="book" hidden>
@@ -133,46 +100,31 @@
 </main>
 
 <script src="sessions-config.js"></script>
+<script src="venues.js"></script>
 <script src="motion/stage.js"></script>
 <script src="motion/booking.js"></script>
 <script>
 (() => {
+  const { live, sample, card, times, toMin, hm, esc, niceDay, pounds } = window.KDVenues;
   const $ = id => document.getElementById(id);
-  const qs = new URLSearchParams(location.search);
-  const DEMO = qs.get('demo') === '1', slug = (qs.get('v') || KD.venue || '').toLowerCase();
-  const pad = n => String(n).padStart(2, '0');
-  const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
-  const hm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
-  const niceDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-  const mineKey = 'kd-v-mine-' + slug;
-  let kept = null;                                                             // your booking, for a browser that stores nothing
-  const getMine = () => { try { return JSON.parse(localStorage.getItem(mineKey)) || kept; } catch (_) { return kept; } };
-  const setMine = m => { kept = m; try { localStorage.setItem(mineKey, JSON.stringify(m)); } catch (_) {} };
+  const DEMO = new URLSearchParams(location.search).get('demo') === '1', db = DEMO ? sample() : live;
+  const named = () => (new URLSearchParams(location.search).get('v') || '').toLowerCase();
+  const link = to => { const u = new URL(location); to ? u.searchParams.set('v', to) : u.searchParams.delete('v'); return u.pathname + u.search; };
+  let slug = named();                                                          // the venue on screen, or '' for the list of venues
+  // The website hands over the venue's name after a #, so the heading is there from the first moment.
+  let handed = '';
+  if (/^https:\/\/(www\.)?knuckledown\.app\//.test(document.referrer) || document.referrer.startsWith(location.origin)) try { handed = decodeURIComponent(location.hash.slice(1)); } catch (_) {}
+  if (location.hash) history.replaceState(history.state, '', link(slug));
 
-  // ---- data ---------------------------------------------------------------
-  async function rpc(fn, args) {
-    const r = await fetch(`${KD.url}/rest/v1/rpc/${fn}`, { method: 'POST', cache: 'no-store',
-      headers: { apikey: KD.key, Authorization: 'Bearer ' + KD.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
-    if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
-  }
-  const demo = (() => { const d = new Date(), fmt = new Intl.DateTimeFormat('en-GB', { timeZone: KD.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-    const p = {}; fmt.formatToParts(d).forEach(x => p[x.type] = x.value); const today = `${p.year}-${p.month}-${p.day}`, min = +p.hour * 60 + +p.minute, start = Math.max(0, Math.floor((min - 40) / 20) * 20);
-    const taken = [hm(start), hm(start + 20), hm(start + 40), hm(start + 80)];
-    const plus = n => { const x = new Date(today + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-    const later = [{ day: plus(7), start: '10:00', end: '14:00', taken: ['10:20'] }, { day: plus(14), start: '10:00', end: '14:00', taken: [] }];
-    return { load: async () => ({ found: true, today, now: `${p.hour}:${p.minute}:00`, venue: { name: 'Demo venue', blurb: 'A 15-minute seated acupressure massage for shoulders, arms and hands. Fully clothed, no oils, no changing.', where: 'Look for the KnuckleDown chair by reception.', price_pence: 1500, pay_url: 'https://example.com/pay', session_min: 15, slot_min: 20 },
-        day: { day: today, start: hm(start), end: hm(Math.min(start + 240, 1439)), taken: taken.slice(), waiting: 2, chair_busy: true, chair_free_in_sec: 7 * 60 }, upcoming: [{ day: today, start: hm(start), end: hm(Math.min(start + 240, 1439)) }, ...later.map(({ day, start, end }) => ({ day, start, end }))],
-        days: [{ day: today, start: hm(start), end: hm(Math.min(start + 240, 1439)), taken: taken.slice() }, ...later.map(x => ({ ...x, taken: x.taken.slice() }))] }),
-      join: async (day, time) => { const list = day === today ? taken : (later.find(x => x.day === day) || { taken: [] }).taken;
-        return list.includes(time) ? { ok: false, why: 'taken' } : (list.push(time), { ok: true, time, day }); } }; })();
-  const load = () => DEMO ? demo.load() : rpc('sess_public', { p_slug: slug });
-  const join = (day, time, ini) => DEMO ? demo.join(day, time) : rpc('sess_public_join', { p_slug: slug, p_day: day, p_time: time, p_initials: ini });
+  const kept = {};                                                             // your booking at each venue, for a browser that stores nothing
+  const getMine = at => { try { return JSON.parse(localStorage.getItem('kd-v-mine-' + at)) || kept[at]; } catch (_) { return kept[at]; } };
+  const setMine = (at, m) => { kept[at] = m; try { localStorage.setItem('kd-v-mine-' + at, JSON.stringify(m)); } catch (_) {} };
 
   // The sign-up list the taster page already uses. It gets the address, the words the box was ticked under, and the venue.
-  const signUp = async (email, words) => {
+  const signUp = async (at, email, words) => {
     if (DEMO) return;
     const r = await fetch(KD.url + '/functions/v1/snn-signup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, consent: true, consent_text: words, source: 'booking-page', page_ref: slug }) });
+      body: JSON.stringify({ email, consent: true, consent_text: words, source: 'booking-page', page_ref: at }) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
   };
 
@@ -181,27 +133,38 @@
   const change = window.KDMotion?.change || (fn => fn());
   // Write only what is new, so a tap that straddles the ten-second refresh keeps its target.
   const setHTML = (el, html) => { if (el.kdHtml !== html) { el.kdHtml = html; el.innerHTML = html; } };
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // data-fly names a time, so the one you pick can travel from the list, to the question, to "You're in".
   const flyTime = (day, time) => `<span data-fly="${day} ${time}">${time}</span>`;
   const main = document.querySelector('main');
-  let D = null, sel = null, pick = null, seat = 0, news = '', lastOk = 0;      // pick: the time being asked about. seat: how far down the list it was.
+  // V: the venues to choose from. D: the one on screen. pick: the time being asked about.
+  // seat: how far down the times it was. listSeat: how far down the venues.
+  let V = null, D = null, sel = null, pick = null, seat = 0, listSeat = 0, news = '', lastOk = 0;
+  const heading = name => `<small>Chair massage at </small><span data-fly="v ${esc(slug)}">${esc(name)}</span>`;
+  const say = (step, h, state) => { main.dataset.step = step; main.dataset.day = ''; setHTML($('h'), h); $('state').textContent = state; };
   function render() {
-    if (!D) return;
-    if (!D.found) { pick = null; main.dataset.step = 'gone'; setHTML($('h'), 'This link is not in use'); $('state').textContent = 'Ask the venue for the current KnuckleDown link.'; ['live', 'book', 'booked', 'ask', 'later'].forEach(i => $(i).hidden = true); return; }
+    $('b-where').hidden = !slug || !!pick || !(V?.venues.length > 1);
+    if (!slug) {
+      if (!V) return;
+      document.title = 'KnuckleDown · Book a chair massage';
+      setHTML($('blurb'), 'A 15-minute seated acupressure massage. Fully clothed, no oils, no changing.');
+      setHTML($('places'), V.venues.map(v => card(v, V, link(v.slug))).join(''));
+      return say('where', 'Pick your venue', V.venues.length ? '' : 'No venues are open for booking just now. Check back soon.');
+    }
+    if (!D) { const name = V?.venues.find(v => v.slug === slug)?.name || handed; return say('wait', name ? heading(name) : '', 'Loading…'); }
+    if (!D.found) return say('wait', 'This link is not in use', 'Ask the venue for the current KnuckleDown link.');
     // Bookable days: every session day in the next four weeks (older servers send only the next day).
     const list = Array.isArray(D.days) && D.days.length ? D.days : D.day ? [D.day] : [];
     if (!list.some(x => x.day === sel)) sel = list.length ? list[0].day : null;
     const nd = D.day, d = list.find(x => x.day === sel) || null;
-    const v = D.venue, nowMin = toMin(D.now), price = v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(v.price_pence % 100 ? 2 : 0) : '';
+    const v = D.venue, nowMin = toMin(D.now), price = pounds(v.price_pence);
     const dayName = day => day === D.today ? 'Today' : niceDay(day);
     document.title = `KnuckleDown at ${v.name}`;
-    setHTML($('h'), esc(`Chair massage at ${v.name}`));
+    setHTML($('h'), heading(v.name));
     setHTML($('blurb'), esc(v.blurb));
     const facts = [`${v.session_min} minutes`]; if (price) facts.push(price + (v.pay_url ? ', pay now or at the chair' : ', pay at the chair by card or phone')); if (v.where) facts.push(v.where);
     setHTML($('facts'), facts.map(f => `<span class="fact">${esc(f)}</span>`).join(''));
     $('state').textContent = '';
-    let mine = getMine(); if (mine && mine.day < D.today) mine = null;
+    let mine = getMine(slug); if (mine && mine.day < D.today) mine = null;
     main.dataset.step = pick ? 'ask' : mine ? 'in' : 'pick'; main.dataset.day = sel;
 
     // live line
@@ -222,9 +185,8 @@
       $('days').hidden = list.length < 2;
       setHTML($('days'), list.map(x => `<button type="button" data-day="${x.day}">${x.day === D.today ? 'Today' : new Date(x.day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}<small>${x.start}–${x.end}</small></button>`).join(''));
       for (const b of $('days').children) b.setAttribute('aria-pressed', b.dataset.day === sel);
-      const times = [];
-      for (let m = toMin(d.start); m + v.session_min <= toMin(d.end); m += v.slot_min) if (!isToday || m + v.session_min >= nowMin) times.push(hm(m));
-      setHTML($('slots'), times.map(t => `<button type="button" data-t="${t}">${flyTime(d.day, t)}<small></small></button>`).join(''));
+      const all = times(d, v, D.today, D.now);
+      setHTML($('slots'), all.map(t => `<button type="button" data-t="${t}">${flyTime(d.day, t)}<small></small></button>`).join(''));
       $('slots').dataset.day = d.day;
       let open = 0;
       for (const b of $('slots').children) {
@@ -232,7 +194,7 @@
         b.disabled = is !== 'open'; b.className = is; setHTML(b.lastChild, is); if (is === 'open') open++;
         b.firstChild.dataset.fly = is === 'yours' ? '' : d.day + ' ' + t;               // your own time is up in "You're in"
       }
-      $('book-note').textContent = !times.length ? (isToday ? 'No times left today.' : 'No times on this day.') : open ? `${open} open. Tap a time to put your initials on it.` : 'Every time is taken. Gaps do open up, so check back, or ask at the chair.';
+      $('book-note').textContent = !all.length ? (isToday ? 'No times left today.' : 'No times on this day.') : open ? `${open} open. Tap a time to put your initials on it.` : 'Every time is taken. Gaps do open up, so check back, or ask at the chair.';
     }
 
     // the question, and then "You're in"
@@ -267,24 +229,25 @@
   const why = { taken: 'That time has just been taken. Pick another.', past: 'That time has passed. Pick a later one.', initials: 'Type one to three letters.', limit: 'Those initials already have two times that day.', day: 'That day is no longer open. Refresh the page.', time: 'That time is not available. Pick another.', venue: 'This link is not in use.', email: 'Check the email address, or untick the box.' };
   $('ask').onsubmit = async e => {
     e.preventDefault();
-    const asked = pick, ini = $('ini').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3), email = $('mail-on').checked && $('mail').value.trim();
+    const at = slug, asked = pick, ini = $('ini').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3), email = $('mail-on').checked && $('mail').value.trim();
     const missing = !ini ? 'initials' : email !== false && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? 'email' : '';
     if (missing) { $('ask-msg').textContent = why[missing]; $(missing === 'email' ? 'mail' : 'ini').focus(); return; }
     $('ask-go').disabled = true; $('ask-msg').textContent = 'Saving…';
-    try { const r = await join(asked.day, asked.time, ini);
+    try { const r = await db.join(at, asked.day, asked.time, ini);
       if (r.ok) {
-        setMine({ day: r.day, time: r.time, ini }); news = email ? 'Saving your email…' : '';
+        setMine(at, { day: r.day, time: r.time, ini });
         const words = [$('mail-on').parentElement, $('mail-box')].map(el => el.textContent).join(' ').replace(/\s+/g, ' ').trim();
-        change(() => { pick = null; $('ask').reset(); $('mail-box').hidden = true; render(); scrollTo(0, 0); });
+        const tell = text => { if (slug === at) { news = text; render(); } };   // unless they have gone on to another venue
+        change(() => { pick = null; $('ask').reset(); $('mail-box').hidden = true; tell(email ? 'Saving your email…' : ''); scrollTo(0, 0); });
         refresh();
-        if (email) signUp(email, words).then(() => `News and offers will go to ${email}.`, () => 'Your email did not save, so we will not write to you. Your booking is safe.').then(text => { news = text; render(); });
+        if (email) signUp(at, email, words).then(() => `News and offers will go to ${email}.`, () => 'Your email did not save, so we will not write to you. Your booking is safe.').then(tell);
       }
       else { $('ask-msg').textContent = why[r.why] || 'Could not save. Try again.'; if (r.why === 'taken' || r.why === 'past' || r.why === 'time' || r.why === 'day') { await refresh(); setTimeout(() => { if (pick === asked) backToTimes(); }, 1500); } }
     } catch (_) { $('ask-msg').textContent = 'No connection. Try again in a moment.'; }
     finally { $('ask-go').disabled = false; }
   };
   $('bk-ics').onclick = () => {
-    const m = getMine(); if (!m || !D || !D.venue) return;
+    const m = getMine(slug); if (!m || !D || !D.venue) return;
     const d = m.day.replace(/-/g, ''), st = m.time.replace(':', '') + '00', end = hm(toMin(m.time) + (D.venue.session_min || 15)).replace(':', '') + '00';
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KnuckleDown//Sessions//EN', 'BEGIN:VEVENT',
       'UID:' + d + st + '-' + slug + '@knuckledown.app', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
@@ -296,15 +259,33 @@
     a.download = 'knuckledown-' + d + '-' + st.slice(0, 4) + '.ics'; document.body.appendChild(a); a.click(); a.remove();
   };
 
-  let busy = false;
+  // ---- which venue ----------------------------------------------------------
+  history.scrollRestoration = 'manual';
+  function show(to) { if (!slug) listSeat = scrollY; change(() => { slug = to; D = sel = pick = null; news = ''; render(); scrollTo(0, to ? 0 : listSeat); }); refresh(); }
+  $('places').onclick = e => { const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); history.pushState({ list: true }, '', a.href); show(a.dataset.v); };
+  $('b-where').onclick = () => { if (history.state?.list) return history.back(); history.pushState(null, '', link('')); show(''); };
+  addEventListener('popstate', () => { if (named() !== slug) show(named()); });
+
+  let busy = null;
   async function refresh() {
-    if (busy) return; busy = true;
-    try { D = await load(); lastOk = Date.now(); main.dataset.step ? render() : change(render); }
-    catch (_) { if (!D) $('state').textContent = 'Could not load the list. Check your connection; this page retries by itself.'; else if (Date.now() - lastOk > 45000) { $('live').hidden = true; $('state').textContent = 'Connection lost. The times shown may be out of date.'; } }
-    finally { busy = false; }
+    const asked = slug; if (busy === asked) return; busy = asked;
+    try {
+      const got = await (asked ? db.venue(asked) : db.list()), first = !(asked ? D : V);
+      if (slug !== asked) return;                                               // they have moved on
+      lastOk = Date.now(); asked ? D = got : V = got;
+      if (!asked && V.venues.length === 1) { slug = V.venues[0].slug; render(); return refresh(); }   // nothing to choose
+      first ? change(render) : render();
+    } catch (_) {
+      if (slug !== asked) return;
+      if (!(asked ? D : V)) $('state').textContent = 'Could not load the list. Check your connection; this page retries by itself.';
+      else if (Date.now() - lastOk > 45000) { $('live').hidden = true; $('state').textContent = 'Connection lost. The times shown may be out of date.'; }
+    } finally { if (busy === asked) busy = null; }
   }
-  if (!slug && !DEMO) { $('h').textContent = 'This link is incomplete'; $('state').textContent = 'Ask the venue for the full KnuckleDown link.'; }
-  else { refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 10000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); }
+  render(); refresh();
+  if (slug) db.list().then(v => { V = v; render(); }, () => {});                // is there another venue to change to?
+  setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 })();
 </script>
 </body>

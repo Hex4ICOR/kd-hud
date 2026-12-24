@@ -45,10 +45,11 @@ and stays as the fallback.
 - **Venue page:** `https://hex4icor.github.io/kd-hud/v.html?v=<venue>` (for example `?v=tca`).
   This is the link a venue forwards. It shows what the session is, which times are open or taken,
   and whether the chair is busy and for about how long. People pick a time, add their initials,
-  and are on the list; then they can pay online or at the chair. Sample: `v.html?demo=1`.
+  and are on the list; then they can pay online or at the chair. With no venue in the link, people
+  pick one first. Sample: `v.html?demo=1`.
 - **book.knuckledown.app** is the same page, served from the
-  [kd-book](https://github.com/Hex4ICOR/kd-book) repository. After changing `v.html` or the
-  `motion/` files here, copy them there as its README says.
+  [kd-book](https://github.com/Hex4ICOR/kd-book) repository. After changing `v.html` or a file it
+  loads (`look.css`, `venues.js`, `fonts/`, `motion/`), copy it there as its README says.
 
 ### Idle promo
 
@@ -76,6 +77,9 @@ How it stays live:
 - The venue page lets people pick any session day in the next four weeks, then a free time.
 - A day is a venue, a date and a from/until time. Free slots are worked out from those and the
   venue's slot length; only taken slots are stored. Change any of it in Set-up on the iPad.
+- **Show on the website:** in Set-up, each venue has this box. Ticked venues are the ones people can
+  pick on book.knuckledown.app and knuckledown.app, soonest day first. A new venue starts unticked,
+  and its own link works either way.
 - With no session set for today the board offers "Start today's session" (venue, from, until).
 - Changes made on the iPad show at once and are queued if the connection drops, then sent when
   it returns. The footer says Live, Saving, or when it last updated.
@@ -88,7 +92,8 @@ What is and is not stored:
 - On its own: an email address, only from someone who ticks "Email me news and offers" on the venue
   page. See "The email offer" below.
 - The tables are closed to everyone except the signed-in owner (row level security through
-  `is_app_owner()`). The venue page can only call two functions on them: `sess_public` (times taken and
+  `is_app_owner()`). The public pages can only call three functions on them: `sess_venues_public` (the
+  ticked venues: names, days and how many times are free), `sess_public` (one venue's times taken and
   chair status, never initials) and `sess_public_join` (add initials to a free time on an open day).
 - The wellbeing form is still the Mac form in a frame (the venue's "Wellbeing form address"),
   with the same three words as above. "Paid" is set by Kenn's press-and-hold after seeing the
@@ -124,8 +129,9 @@ After the wellbeing form says **Saved**, tap **Back to Sessions board** to retur
 A screen grows out of what you tapped and goes back into it. The panels are places and the
 initials are people: **Finish** shrinks the timer into NOW while the next person's initials move
 from the bar into NEXT, and a client's chosen time travels with them through sign-in. The venue page
-moves the same way, from the list of times to the question to "You're in", and a booking made there
-comes into the iPad's open list from the side, lit up for a moment.
+moves the same way: a venue opens into its own page, and the chosen time goes from the list to the
+question to "You're in". A booking made there comes into the iPad's open list from the side, lit up
+for a moment.
 
 - `app.html` and `v.html` change everything first, in one go, inside `change(...)`.
   `motion/screens.js` (the iPad) or `motion/booking.js` (the venue page) then compares before and

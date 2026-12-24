@@ -154,6 +154,8 @@
   .box h2 { font-size: 18px; font-weight: 800; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
   label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .listed { display: flex; align-items: center; gap: 14px; min-height: 44px; color: var(--ink); font-size: 15px; }
+  .listed input { flex: none; width: 28px; height: 28px; accent-color: var(--now); } .listed small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 700; }
   .line small { color: var(--muted); font-weight: 500; }
   .link { color: var(--next-ink); word-break: break-all; font-size: 14px; -webkit-user-select: text; user-select: text; }
@@ -314,7 +316,7 @@
   function demoDB() {
     let n = 0; const id = () => 'demo-' + (++n);
     const L = lon(), start = Math.max(0, Math.floor((L.min - 40) / 20) * 20);
-    const venues = [{ id: 'v1', slug: 'demo', name: 'Demo venue', blurb: 'Sample', where_text: '', price_pence: 1500, pay_url: 'https://example.com/pay', form_url: null, session_min: 15, slot_min: 20, active: true }];
+    const venues = [{ id: 'v1', slug: 'demo', name: 'Demo venue', blurb: 'Sample', where_text: '', price_pence: 1500, pay_url: 'https://example.com/pay', form_url: null, session_min: 15, slot_min: 20, active: true, listed: true }];
     const seedAddress = venues[0].form_url;
     const practiceMac = privateForm(seedAddress);
     const days = [{ id: 'd1', venue_id: 'v1', day: L.day, start_time: hm(start) + ':00', end_time: hm(Math.min(start + 240, 1439)) + ':00' }];
@@ -376,7 +378,7 @@
       updSlot: (i, p) => { const s = slots.find(x => x.id === i); Object.assign(s, p); return ok(s); },
       addDay: r => { const d = Object.assign({ id: id() }, r); days.push(d); return ok(d); },
       delDay: i => { const k = days.findIndex(d => d.id === i); if (k >= 0) { if (days[k].from_weekly) skips.add(days[k].venue_id + days[k].day); days.splice(k, 1); } return ok(null); },
-      addVenue: r => { const v = Object.assign({ id: crypto.randomUUID(), session_min: 15, slot_min: 20, price_pence: 0, blurb: '', where_text: '', active: true }, r); venues.push(v); rememberVenue(v); return ok(v); },
+      addVenue: r => { const v = Object.assign({ id: crypto.randomUUID(), session_min: 15, slot_min: 20, price_pence: 0, blurb: '', where_text: '', active: true, listed: false }, r); venues.push(v); rememberVenue(v); return ok(v); },
       updVenue: (i, p) => { const v = venues.find(x => x.id === i); Object.assign(v, p); rememberVenue(v); return ok(v); },
       // Weekly days: the same rule as the database, in memory (fill the next 28 days, skip removed dates).
       weekly: () => ok(weekly),
@@ -740,7 +742,7 @@
           <label>Every<select name="weekday">${DOW.slice(1).map((n, i) => `<option value="${i + 1}"${i === 3 ? ' selected' : ''}>${n.slice(0, -1)}</option>`).join('')}</select></label>
           <label>From<input name="start" type="time" step="300" value="10:00" required></label><label>Until<input name="end" type="time" step="300" value="14:00" required></label></div>
           <button class="b-primary" type="submit">Add weekly day</button></form>`;
-    const venues = S.venues.map(v => `<details class="box"${v === openedVenue ? ' open' : ''}><summary class="line"${v === openedVenue && msg ? ' aria-describedby="venue-feedback"' : ''}><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots</small></span></summary>
+    const venues = S.venues.map(v => `<details class="box"${v === openedVenue ? ' open' : ''}><summary class="line"${v === openedVenue && msg ? ' aria-describedby="venue-feedback"' : ''}><span>${esc(v.name)} <small>${v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(2) : 'free'} · ${v.session_min} min in ${v.slot_min}-min slots${v.listed ? ' · on the website' : ''}</small></span></summary>
       <form data-venue="${esc(v.id)}" style="display:grid;gap:10px">
         ${v === openedVenue && msg ? `<p class="msg" id="venue-feedback" role="status">${esc(msg)}</p>` : ''}
         ${connectLink(v) ? `<a class="venue-connect" href="${esc(connectLink(v))}" rel="noreferrer">Connect this venue on the Mac</a>` : ''}
@@ -752,6 +754,7 @@
         <label>Wellbeing form address on the Mac<input name="form_url" type="url" value="${esc(v.form_url || '')}" placeholder="${esc(knownFormOrigin() || 'https://…ts.net')}/kd/screen"></label>
         <label>What it is (shown on the public page)<textarea name="blurb" rows="2">${esc(v.blurb)}</textarea></label>
         <label>Where to find you<input name="where_text" value="${esc(v.where_text)}"></label>
+        ${'listed' in v ? `<label class="listed"><input name="listed" type="checkbox"${v.listed ? ' checked' : ''}><span>Show on the website <small>People can then pick it at knuckledown.app and book.knuckledown.app. The link below works either way.</small></span></label>` : ''}
         <div class="line"><span class="link">${esc(pageLink(v))}</span><button class="b-small" type="button" data-copy="${esc(pageLink(v))}">Copy page link</button></div>
         <p class="msg" role="alert" data-venue-error hidden></p>
         <button class="b-primary" type="submit">Save ${esc(v.name)}</button></form></details>`).join('');
@@ -793,7 +796,7 @@
     const link = e.target.closest('a.venue-connect');
     if (link && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
       const form = link.closest('form');
-      if ([...form.elements].some(field => field.name && field.value !== field.defaultValue)) {
+      if ([...form.elements].some(field => field.name && (field.value !== field.defaultValue || field.checked !== field.defaultChecked))) {
         e.preventDefault();
         showVenueError(form.querySelector('[data-venue-error]'), 'Save your venue changes before opening its form.');
         return;
@@ -849,7 +852,7 @@
           if (!address) throw new Error('This venue needs a permanent ID.');
         }
         await save(() => DB.updVenue(f.dataset.venue, { name: v.name.trim(), price_pence: Math.round((+v.price || 0) * 100), session_min: +v.session_min, slot_min: +v.slot_min,
-          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim() })); await poll(true); renderSetup('Saved.', f.dataset.venue); }
+          pay_url: v.pay_url.trim() || null, form_url: address || null, blurb: v.blurb.trim(), where_text: v.where_text.trim(), ...('listed' in previous && { listed: !!v.listed }) })); await poll(true); renderSetup('Saved.', f.dataset.venue); }
     } catch (err) {
       const msg = err && err.code === '23505' ? 'That already exists (same venue and date, same weekday, or same venue name).' : 'Could not save: ' + (err.message || 'check the connection');
       if (!venueError) return renderSetup(msg);
