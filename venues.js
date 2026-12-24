@@ -1,18 +1,44 @@
-// The venues people can book at. One list, for the website (knuckledown.app) and the booking page (v.html).
-// It comes from the KnuckleDown database: the venues Kenn has ticked "Show on the website" in Set-up, with their next
-// four weeks of days and how many times are free. Never initials, and never who booked.
+// What the pages other people see have in common: the website (knuckledown.app), the booking page (v.html) and the
+// free taster page (taster.html). First of all, the venues people can book at. They come from the KnuckleDown database:
+// the ones Kenn has ticked "Show on the website" in Set-up, with their next four weeks of days and how many times are
+// free. Never initials, and never who booked.
 window.KDVenues = (() => {
   async function rpc(fn, args = {}) {
     const r = await fetch(`${KD.url}/rest/v1/rpc/${fn}`, { method: 'POST', cache: 'no-store',
       headers: { apikey: KD.key, Authorization: 'Bearer ' + KD.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
     if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
   }
+  // The list for news by email. It gets the address, the words the box was ticked under, and which page it was.
+  async function signUp(email, consent_text, source, page_ref) {
+    if (new URLSearchParams(location.search).get('demo') === '1') return;
+    const r = await fetch(KD.url + '/functions/v1/snn-signup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, consent: true, consent_text, source, page_ref }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+  }
   const pad = n => String(n).padStart(2, '0');
   const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   const hm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const niceDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  // The date and time in Glasgow, whatever the visitor's own clock says.
+  const lon = () => { const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: KD.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { today: `${p.year}-${p.month}-${p.day}`, now: `${p.hour}:${p.minute}:00` }; };
+  // A full postcode, tidied up, or '' for anything else.
+  const postcode = text => { const m = /^([A-Z]{1,2}\d[\dA-Z]?)(\d[A-Z]{2})$/.exec(text.toUpperCase().replace(/[^A-Z0-9]/g, '')); return m ? m[1] + ' ' + m[2] : ''; };
   const pounds = pence => pence > 0 ? '£' + (pence / 100).toFixed(pence % 100 ? 2 : 0) : '';
+  // Hands over a small file, such as a contact card, or a calendar entry with a reminder so many minutes ahead.
+  function save(name, type, text) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.append(a); a.click(); a.remove();
+  }
+  function calendar({ id, day, time, minutes, title, where, note, ahead }) {
+    const d = day.replace(/-/g, ''), at = m => hm(m).replace(':', '') + '00', st = at(toMin(time)), plain = s => s.replace(/[\\,;]/g, '\\$&');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KnuckleDown//Sessions//EN', 'BEGIN:VEVENT',
+      'UID:' + d + st + '-' + id + '@knuckledown.app', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
+      'DTSTART;TZID=Europe/London:' + d + 'T' + st, 'DTEND;TZID=Europe/London:' + d + 'T' + at(toMin(time) + minutes),
+      'SUMMARY:' + plain(title), 'LOCATION:' + plain(where), 'DESCRIPTION:' + plain(note),
+      'BEGIN:VALARM', 'TRIGGER:-PT' + ahead + 'M', 'ACTION:DISPLAY', 'DESCRIPTION:' + plain(title), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    save('knuckledown-' + d + '-' + st.slice(0, 4) + '.ics', 'text/calendar', ics);
+  }
   // Every time in a day, taken or not. One stays until its session would be over.
   const times = (day, v, today, now) => {
     const all = [];
@@ -28,8 +54,7 @@ window.KDVenues = (() => {
 
   // The same three with made-up venues, for ?demo=1: one with a session on now, one next week, one with no days yet.
   function sample() {
-    const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: KD.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).forEach(x => p[x.type] = x.value);
-    const today = `${p.year}-${p.month}-${p.day}`, now = `${p.hour}:${p.minute}:00`, start = Math.max(0, Math.floor((toMin(now) - 40) / 20) * 20);
+    const { today, now } = lon(), start = Math.max(0, Math.floor((toMin(now) - 40) / 20) * 20);
     const on = (n, taken, from = '10:00', to = '14:00') => { const x = new Date(today + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return { day: x.toISOString().slice(0, 10), start: from, end: to, taken }; };
     const base = { blurb: 'A 15-minute seated acupressure massage for shoulders, arms and hands. Fully clothed, no oils, no changing.',
       where: 'Look for the KnuckleDown chair by reception.', price_pence: 1500, pay_url: 'https://example.com/pay', session_min: 15, slot_min: 20 };
@@ -53,5 +78,5 @@ window.KDVenues = (() => {
     const inside = `<b data-fly="v ${esc(v.slug)}">${esc(v.name)}</b><span class="when">${here ? '<i class="dot"></i>' : ''}<span>${esc(when)}</span></span>${more ? `<span class="more">${esc(more)}</span>` : ''}`;
     return d ? `<a class="place${here ? ' here' : ''}" data-v="${esc(v.slug)}" href="${esc(href)}">${inside}</a>` : `<div class="place none">${inside}</div>`;
   }
-  return { live, sample, card, times, toMin, hm, esc, niceDay, pounds };
+  return { rpc, signUp, save, calendar, live, sample, card, times, toMin, hm, esc, niceDay, lon, postcode, pounds };
 })();

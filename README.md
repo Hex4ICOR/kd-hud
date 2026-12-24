@@ -47,9 +47,11 @@ and stays as the fallback.
   and whether the chair is busy and for about how long. People pick a time, add their initials,
   and are on the list; then they can pay online or at the chair. With no venue in the link, people
   pick one first. Sample: `v.html?demo=1`.
+- **Free taster page:** `book.knuckledown.app/taster` (`taster.html` here), where companies book Kenn for
+  an hour at their own office. Sample: `taster.html?demo=1`.
 - **book.knuckledown.app** is the same page, served from the
-  [kd-book](https://github.com/Hex4ICOR/kd-book) repository. After changing `v.html` or a file it
-  loads (`look.css`, `venues.js`, `fonts/`, `motion/`), copy it there as its README says.
+  [kd-book](https://github.com/Hex4ICOR/kd-book) repository. After changing `v.html`, `taster.html` or a
+  file they load (`look.css`, `book.css`, `venues.js`, `fonts/`, `motion/`), copy it there as its README says.
 
 ### Idle promo
 
@@ -80,6 +82,14 @@ How it stays live:
 - **Show on the website:** in Set-up, each venue has this box. Ticked venues are the ones people can
   pick on book.knuckledown.app and knuckledown.app, soonest day first. A new venue starts unticked,
   and its own link works either way.
+- **Free tasters** (book.knuckledown.app/taster, `taster.html`): a company types its office's postcode and
+  sees the Mondays and Fridays it can have in the next four weeks. The database works the times out: out of
+  Glasgow city centre at 10:00 or later, an hour at the office, back by 14:00, with 45 minutes kept clear
+  around any venue session that day. The travel minutes for each postcode area are estimates and sit in
+  `taster_areas`. Outside the SPT area the page says a travel supplement applies.
+- In Set-up, **Free tasters** lists the visits. It has the amount of the supplement for each one outside
+  the SPT area, a ready-written email to confirm, and a way to cancel a visit or close a day. The box
+  stays away until the taster tables exist.
 - With no session set for today the board offers "Start today's session" (venue, from, until).
 - Changes made on the iPad show at once and are queued if the connection drops, then sent when
   it returns. The footer says Live, Saving, or when it last updated.
@@ -89,12 +99,15 @@ What is and is not stored:
 - With a booking: initials, slot time, status (waiting, in the chair, done, no-show), and two
   yes/no ticks: screened and paid. Nothing else. No names, no contact details, no health or form
   content.
+- With a free taster: company, address, postcode, and one person's name, work email and, if they give it,
+  phone. Never who will be treated, and nothing about health. Deleted two years after the visit.
 - On its own: an email address, only from someone who ticks "Email me news and offers" on the venue
-  page. See "The email offer" below.
+  page or the taster page. See "The email offer" below.
 - The tables are closed to everyone except the signed-in owner (row level security through
-  `is_app_owner()`). The public pages can only call three functions on them: `sess_venues_public` (the
+  `is_app_owner()`). The public pages can only call five functions on them: `sess_venues_public` (the
   ticked venues: names, days and how many times are free), `sess_public` (one venue's times taken and
-  chair status, never initials) and `sess_public_join` (add initials to a free time on an open day).
+  chair status, never initials), `sess_public_join` (add initials to a free time on an open day),
+  `taster_public` (the free times for a postcode) and `taster_book` (book one of them).
 - The wellbeing form is still the Mac form in a frame (the venue's "Wellbeing form address"),
   with the same three words as above. "Paid" is set by Kenn's press-and-hold after seeing the
   customer's confirmation; the QR code is the venue's Stripe payment link.
@@ -103,14 +116,15 @@ What is and is not stored:
 
 ### The email offer
 
-The question step of the venue page offers news and offers by email. The box starts unticked, and a
-booking never needs it or waits for it.
+The question step of the venue page offers news and offers by email, and so does the taster page. The box
+starts unticked, and a booking never needs it or waits for it.
 
 - Only a ticked box sends anything. After the booking is saved, the address goes to KnuckleDown's
   sign-up list (the `snn-signup` function and its `taster_signups` table, also used by
-  knuckledown.app) with the words shown beside the box, `booking-page` and the venue. No initials
-  and no slot time go with it. Nothing links it to the booking, apart from the two being saved
-  seconds apart.
+  knuckledown.app) with the words shown beside the box, and `booking-page` and the venue, or
+  `taster-page` and the postcode. No initials and no slot time go with it. Nothing links it to a
+  booking made with initials, apart from the two being saved seconds apart. A taster has the address
+  anyway, as the way to reach the company.
 - If it does not save, the page says so and the booking stands.
 - That function answers only the web addresses in its `ALLOWED` list. A new address for this page
   has to be added there before the offer can work on it.
@@ -133,15 +147,16 @@ moves the same way: a venue opens into its own page, and the chosen time goes fr
 question to "You're in". A booking made there comes into the iPad's open list from the side, lit up
 for a moment.
 
-- `app.html` and `v.html` change everything first, in one go, inside `change(...)`.
-  `motion/screens.js` (the iPad) or `motion/booking.js` (the venue page) then compares before and
+- `app.html`, `v.html` and `taster.html` change everything first, in one go, inside `change(...)`.
+  `motion/screens.js` (the iPad) or `motion/booking.js` (the booking pages) then compares before and
   after and plays the move over the top, so a tap, a save or the timer never waits for one. If the
-  `motion/` files are missing, both pages work the same with instant changes.
+  `motion/` files are missing, the pages work the same with instant changes.
 - `motion/stage.js` holds what the two share: pictures of the old screen, and moves that tidy up
   after themselves.
 - `data-fly="who:<slot id>"` marks something that may travel. The same value before and after means
   the same person or time. `data-parts` marks a place whose parts come in one by one.
 - All lengths and curves are at the top of `motion/screens.css`: 150 ms, 250 ms, and 420 ms for a
   whole panel. The device's Reduce Motion setting turns every move off.
-- Checks: `python3 tests/screen_motion.py` for the iPad and `python3 tests/booking_page.py` for the
-  venue page and the email offer (Python Playwright, sample data only).
+- Checks: `python3 tests/screen_motion.py` for the iPad, `python3 tests/booking_page.py` for the venue
+  page and the email offer, and `python3 tests/taster_page.py` for the taster page (Python Playwright,
+  sample data only).
