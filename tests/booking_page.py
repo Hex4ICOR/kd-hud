@@ -133,7 +133,7 @@ class BookingPage(motion.Moves):
         self.assertEqual([what for what, _ in self.sent], ["sess_public_join", "snn-signup"])
         self.assertEqual(self.sent[1][1], {"email": "zz@example.com", "consent": True, "consent_text": " ".join(shown.split()),
                                            "source": "booking-page", "page_ref": "north"})
-        self.assertIn("KnuckleDown", shown)
+        self.assertIn("KnuckleDown, a trading name of Kenn Mann Massage and Bodywork Limited", shown)   # who is asking
         self.assertLess(len(shown), 1000)                      # the list keeps this many letters of it
         self.page.click("#slots .open")
         expect(self.page.locator("#mail-on")).not_to_be_checked()
