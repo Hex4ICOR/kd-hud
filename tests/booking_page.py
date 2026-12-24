@@ -107,6 +107,13 @@ class BookingPage(motion.Moves):
         self.page.mouse.up()
         expect(self.page.locator("#ask")).to_be_visible()
 
+    def test_a_browser_that_stores_nothing_still_shows_the_booking(self):
+        self.page.add_init_script("Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });")
+        self.open()
+        self.ask()
+        self.page.click("#ask-go")
+        expect(self.page.locator("#bk-time")).to_have_text("13:20")
+
     def test_the_email_offer_starts_unticked_and_a_booking_never_needs_it(self):
         self.open()
         self.ask()

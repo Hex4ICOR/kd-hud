@@ -145,8 +145,9 @@
   const hm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
   const niceDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const mineKey = 'kd-v-mine-' + slug;
-  const getMine = () => { try { return JSON.parse(localStorage.getItem(mineKey)) || null; } catch (_) { return null; } };
-  const setMine = m => { try { localStorage.setItem(mineKey, JSON.stringify(m)); } catch (_) {} };
+  let kept = null;                                                             // your booking, for a browser that stores nothing
+  const getMine = () => { try { return JSON.parse(localStorage.getItem(mineKey)) || kept; } catch (_) { return kept; } };
+  const setMine = m => { kept = m; try { localStorage.setItem(mineKey, JSON.stringify(m)); } catch (_) {} };
 
   // ---- data ---------------------------------------------------------------
   async function rpc(fn, args) {
