@@ -14,33 +14,25 @@ TOUR = ("#b-finish", "#c-next", "#dlg-actions .b-primary", "#b-undo", "#b-list",
         "#setup-close", "#b-signin", "#k-mid [data-t]", "#k-back")
 
 
-class ScreenMotion(suite.PromoBrowser):
+class Moves(suite.PromoBrowser):
+    """Opens a page, plays its moves to a chosen moment, and checks that nothing is left behind."""
     blocked = ""
+    size = {"width": 1024, "height": 768}
 
     def serve(self, route):
-        url = route.request.url
-        if self.blocked and self.blocked in url:
-            return route.abort()
-        if url.startswith(FORM):
-            self.forms.append(url)
-            return route.fulfill(body="<h1>Practice form</h1>", content_type="text/html")
-        if url == BOARD:
-            page = (suite.ROOT / "app.html").read_text()
-            self.assertEqual(page.count("form_url: null, session_min: 15"), 1)
-            return route.fulfill(body=page.replace("form_url: null", f"form_url: '{FORM}'", 1), content_type="text/html")
-        return super().serve(route)
+        route.abort() if self.blocked and self.blocked in route.request.url else super().serve(route)
 
-    def open(self, **options):
+    def open(self, address, ready, **options):
         if options:
             self.context.close()
-            self.context = self.browser.new_context(viewport={"width": 1024, "height": 768}, **options)
+            self.context = self.browser.new_context(**options)
             self.addCleanup(self.context.close)
             self.context.route("**/*", self.serve)
             self.page = self.context.new_page()
             self.page.on("pageerror", lambda error: self.page_errors.append(str(error)))
-        self.forms = []
-        self.page.goto(BOARD)
-        expect(self.page.locator("#session")).to_be_visible()
+        self.page.set_viewport_size(self.size)
+        self.page.goto(address)
+        expect(self.page.locator(ready).first).to_be_visible()
 
     def press(self, selector):
         self.page.evaluate("s => document.querySelector(s).click()", selector)
@@ -53,6 +45,23 @@ class ScreenMotion(suite.PromoBrowser):
         self.page.evaluate(f"() => {MOVES}.forEach(a => a.play())")
         self.page.wait_for_function(f"() => !{MOVES}.some(a => a.playState === 'running')")
         self.assertEqual(self.page.evaluate(LEFT), 0)
+
+
+class ScreenMotion(Moves):
+    def serve(self, route):
+        url = route.request.url
+        if url.startswith(FORM):
+            self.forms.append(url)
+            return route.fulfill(body="<h1>Practice form</h1>", content_type="text/html")
+        if url == BOARD:
+            page = (suite.ROOT / "app.html").read_text()
+            self.assertEqual(page.count("form_url: null, session_min: 15"), 1)
+            return route.fulfill(body=page.replace("form_url: null", f"form_url: '{FORM}'", 1), content_type="text/html")
+        return super().serve(route)
+
+    def open(self, **options):
+        self.forms = []
+        super().open(BOARD, "#session", **options)
 
     def test_the_change_is_real_before_anything_moves(self):
         self.open()

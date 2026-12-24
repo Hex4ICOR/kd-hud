@@ -3,7 +3,7 @@
 // screen before and after, then moves pictures of the old one over the new one. So nothing here
 // can hold back a tap, a save or the timer, and the app works the same if these files are missing.
 if (window.KDStage) window.KDMotion = (() => {
-  const { still, token, ms, curve, beat, px, run, settle, later, come, go, travel, scrim, see, reshape } = window.KDStage;
+  const { token, ms, curve, px, run, settle, later, come, go, travel, scrim, see, reshape, travellers, arrive, watch } = window.KDStage;
   const LAYERS = ['login', 'cover', 'form-view', 'kiosk', 'setup', 'list'];   // front to back
   const STEPS = ['pick', 'ini', 'pay', 'done'];
   // The same place on each screen. A place on both screens changes shape, the others come and go.
@@ -19,9 +19,9 @@ if (window.KDStage) window.KDMotion = (() => {
     const el = e.target.closest?.('button, .card, .row, .s-next') || document.body, box = el.getBoundingClientRect();
     tap = { el, box, x: e.clientX || box.left + box.width / 2, y: e.clientY || box.top + box.height / 2 };
   }, true);
-  document.addEventListener('touchstart', () => {}, { passive: true }); // iPad Safari shows :active only with this
 
   // The front layer, the places on it, and who is in them. data-fly names each person and time.
+  // cast is who is where, in words: the board moves only when that is different.
   function look(keep) {
     const top = LAYERS.find(id => $(id).classList.contains('show')) || '', dlg = [$('dlg'), $('add')].find(d => d.open), day = document.body.classList;
     const view = top || (day.contains('no-day') ? 'no-day' : day.contains('in-session') ? 'session' : 'board');
@@ -31,28 +31,15 @@ if (window.KDStage) window.KDMotion = (() => {
       s.places[name] = see(el, keep, name);
       el.querySelectorAll('[data-fly]').forEach(x => { if (x.dataset.fly) s.people.set(x.dataset.fly, see(x, keep, name)); });
     }
+    s.cast = [view, ...Object.keys(s.places), ...[...s.people].flatMap(([key, it]) => [key, it.place])].join();
+    if (view === 'list') s.rows = new Map([...$('list-rows').children].map(r => [r.dataset.id || r.dataset.free, see(r, keep)]));
     return s;
   }
 
   // ---- the board, the timer and the sign-in steps ----------------------------------------------
-  // Whoever is on both screens travels to their new place. Returns the ones on their way.
-  function travellers(area, was, now) {
-    const going = new Set();
-    now.people.forEach((to, key) => { if (was.people.has(key)) { travel(area, was.people.get(key), to); going.add(to.el); } });
-    // They leave the picture of the old screen as they set off.
-    Object.values(was.places).forEach(p => p.ghost.querySelectorAll('[data-fly]').forEach(x => {
-      if (now.people.has(x.dataset.fly)) x.style.visibility = 'hidden'; }));
-    return going;
-  }
-  // Brings in everything in a place, one after another, except whoever is already on the way.
-  function arrive(area, el, going, beats, from) {
-    if (going.has(el)) return beats;
-    if (!el.matches('.k-slots, .k-mid') && ![...going].some(x => el.contains(x))) { come(area, el, beats, from); return beats + .5; }
-    run(area, el, { backgroundColor: ['transparent'], offset: [0] }, { duration: ms('default'), delay: beat(beats) });
-    return [...el.children].reduce((n, c) => arrive(area, c, going, n, from), beats);
-  }
-  function moveBoard(was, now) {
+  function moveBoard(was) {
     settle('board');
+    const now = look();                                                // measured with the last move out of the way
     if (now.view === 'no-day') return come('board', $('noday'));
     const going = travellers('board', was, now), steady = new Set();
     if (now.view === 'board') { main.classList.add('moving'); run('board', main, {}, { duration: ms('screen') }, () => main.classList.remove('moving')); }
@@ -76,6 +63,16 @@ if (window.KDStage) window.KDMotion = (() => {
     const old = was.places.mid, x = STEPS.indexOf(now.step) < STEPS.indexOf(was.step) ? -48 : 48, going = travellers('step', was, now);
     if (old) go('step', old.show($('kiosk')), `translateX(${-x}px)`);
     arrive('step', $('k-mid'), going, old ? 3 : 1, old ? `translateX(${x}px)` : 'translateY(18px)');
+  }
+  // The list is open and someone books through the venue's link: they come in from the side, lit up.
+  function moveRows(was, now) {
+    settle('rows');
+    was.forEach((from, key) => { if (!now.has(key)) go('rows', from.show($('list')), from.el.dataset.id ? 'translateX(48px)' : 'none'); });
+    now.forEach(({ el }, key) => {
+      if (was.has(key)) return;
+      come('rows', el, 3, el.dataset.id ? 'translateX(48px)' : 'none');
+      if (el.dataset.id) run('rows', el, { backgroundColor: [token('--now')], offset: [0] }, { duration: 4 * ms('screen'), easing: 'ease-in' });
+    });
   }
 
   // ---- layers and dialogs ------------------------------------------------------------------------
@@ -111,7 +108,8 @@ if (window.KDStage) window.KDMotion = (() => {
   }
 
   // ---- compare and play ----------------------------------------------------------------------------
-  function play(was, now) {
+  function play(was) {
+    const now = look();
     if (was.dlg?.el !== now.dlg?.el) moveDialog(was.dlg, now.dlg);
     if (was.top !== now.top) {
       settle('layer');
@@ -119,18 +117,8 @@ if (window.KDStage) window.KDMotion = (() => {
       closed ? closeLayer($(was.top), now.top) : openLayer($(now.top), was.top);
     }
     if (now.top === 'kiosk' && was.step !== now.step) moveStep(was, now);
-    if (!was.top && !now.top) later(was.dlg && !now.dlg ? 3 : 0, () => moveBoard(was, now));   // a dialog clears first
+    if (was.rows && now.rows) moveRows(was.rows, now.rows);
+    if (!was.top && !now.top && was.cast !== now.cast) later(was.dlg && !now.dlg ? 3 : 0, () => moveBoard(was));   // a dialog clears first
   }
-  let busy = false;
-  // Runs fn at once, in one go. Changes inside a change count as one.
-  function change(fn) {
-    if (busy || still()) return fn();
-    let was = null, result;
-    try { was = look(true); } catch (e) { console.warn('motion', e); }
-    busy = true;
-    try { result = fn(); } finally { busy = false; }
-    try { if (was) play(was, look()); } catch (e) { console.warn('motion', e); settle(); }
-    return result;
-  }
-  return { change };
+  return { change: watch(look, play) };
 })();

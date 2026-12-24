@@ -6,21 +6,25 @@
 <meta name="theme-color" content="#1C1A18">
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="motion/screens.css">
 <title>KnuckleDown chair massage</title>
 <!--
   KnuckleDown venue page: the link a venue forwards by email or WhatsApp.
   One fixed address per venue (v.html?v=<venue>). Shows today's list or the next session day, and lets people
   pick any session day in the next four weeks.
   It reads two things from the KnuckleDown database: which times are taken, and whether the chair is busy.
-  It never receives initials or anything about anyone else. Signing up sends initials and a time, nothing more.
+  It never receives initials or anything about anyone else. Booking sends initials and a time, nothing more.
+  The email offer is separate and optional. Only a ticked box sends an address: to KnuckleDown's sign-up list, with
+  the words shown beside the box and the venue. The booking never waits for it, and nothing ties the two together.
   Preview with sample data: v.html?demo=1
 -->
 <style>
-  :root { --bg: #1C1A18; --panel: #2A2623; --ink: #F2EEEA; --muted: #A89E94; --now: #B85A1A; --next: #3A3632; --next-ink: #F0A868; --ok: #7BC47F; --warn: #F0A868; --done: #6F6862; }
+  :root { color-scheme: dark; --bg: #1C1A18; --panel: #2A2623; --ink: #F2EEEA; --muted: #A89E94; --now: #B85A1A; --next: #3A3632; --next-ink: #F0A868; --ok: #7BC47F; --warn: #F0A868; --done: #6F6862; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--ink); font-family: Montserrat, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45;
+  body { background: var(--bg); color: var(--ink); font-family: Montserrat, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45; -webkit-tap-highlight-color: transparent;
     padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
-  main { max-width: 560px; margin: 0 auto; display: grid; gap: 16px; }
+  main { max-width: 560px; margin: 0 auto; display: grid; gap: 16px; overflow-x: clip; }
+  main[data-step="ask"] > :not(.kd, #ask) { display: none; }   /* one thing at a time, as on the iPad */
   .kd { color: var(--now); font-weight: 900; font-size: 26px; letter-spacing: .04em; }
   h1 { font-size: clamp(26px, 7vw, 36px); font-weight: 900; line-height: 1.1; text-wrap: balance; }
   h2 { font-size: 17px; font-weight: 800; }
@@ -46,22 +50,29 @@
   button small { display: block; font-size: 11px; font-weight: 700; color: var(--next-ink); letter-spacing: .04em; text-transform: uppercase; }
   button:disabled { background: transparent; border: 1px dashed #3A3632; color: var(--done); cursor: default; }
   button:disabled small { color: var(--done); }
-  button.mine { background: var(--now); color: #fff; opacity: 1; border: 0; } button.mine small { color: #fff; }
-  button.go { background: var(--now); color: #fff; padding: 16px; width: 100%; }
+  button.yours { background: var(--now); color: #fff; opacity: 1; border: 0; } button.yours small { color: #fff; }
+  button.go { background: var(--now); color: #fff; padding: 16px; width: 100%; } button.go:disabled { border: 0; opacity: .6; }
   button.ghost { background: transparent; border: 1px solid #4A443F; color: var(--muted); padding: 12px; width: 100%; font-size: 15px; }
-  button:focus-visible, input:focus { outline: 3px solid var(--next-ink); outline-offset: 2px; }
-  input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid #4A443F; border-radius: 12px; padding: 12px; width: 100%;
-    text-align: center; font-weight: 900; font-size: 34px; letter-spacing: .12em; text-transform: uppercase; }
+  button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--next-ink); outline-offset: 2px; }
+  .field { font: inherit; font-size: 17px; color: var(--ink); background: var(--bg); border: 1px solid #4A443F; border-radius: 12px; padding: 12px 14px; width: 100%; }
+  .ini { text-align: center; font-weight: 900; font-size: 34px; letter-spacing: .12em; text-transform: uppercase; }
+  .q { font-size: clamp(25px, 6.8vw, 34px); font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .offer { display: flex; gap: 14px; align-items: center; padding: 4px 0; font-weight: 700; line-height: 1.3; cursor: pointer; }
+  .offer small { display: block; margin-top: 2px; color: var(--muted); font-weight: 500; font-size: 14px; }
+  .offer input { appearance: none; -webkit-appearance: none; flex: none; width: 32px; height: 32px; border: 2px solid var(--muted); border-radius: 9px; cursor: pointer;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%231C1A18' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5l4 4 8-9'/%3E%3C/svg%3E") no-repeat center / 0; }
+  .offer input:checked { background-color: var(--ok); border-color: var(--ok); background-size: 22px; }
+  .mail { display: grid; gap: 8px; font-size: 13px; }
+  .mail summary { color: var(--next-ink); font-weight: 700; cursor: pointer; padding: 4px 0; }
   .msg { color: var(--warn); font-weight: 700; min-height: 1.3em; font-size: 14px; }
-  .yours { background: #24382A; color: #DDF3DE; border-radius: 16px; padding: 16px 18px; font-weight: 800; }
-  .yours small { display: block; font-weight: 600; opacity: .85; }
-  .booked { background: var(--panel); border-radius: 16px; padding: 18px; display: grid; gap: 12px; }
-  .booked .tag { color: var(--next-ink); font-weight: 800; font-size: 15px; letter-spacing: .04em; }
-  .booked .big { font-weight: 900; font-size: clamp(44px, 14vw, 64px); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
-  .booked ol { margin: 0; padding-left: 22px; color: var(--ink); display: grid; gap: 6px; font-weight: 600; }
+  .in { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .tag { color: var(--next-ink); font-weight: 800; font-size: 15px; letter-spacing: .04em; margin-bottom: 6px; }
+  .big { font-weight: 900; font-size: clamp(44px, 14vw, 64px); line-height: 1; font-variant-numeric: tabular-nums; }
+  .k-tick { flex: none; width: clamp(64px, 20vw, 88px); fill: none; stroke: var(--ok); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+  ol { padding-left: 22px; display: grid; gap: 6px; font-weight: 600; }
   a.pay { display: block; text-align: center; text-decoration: none; background: var(--now); color: #fff; font-weight: 800; font-size: 18px; border-radius: 12px; padding: 16px; }
-  a.pay:focus-visible { outline: 3px solid var(--next-ink); outline-offset: 2px; }
-  .booked .or { text-align: center; font-size: 15px; }
+  a.pay small { display: block; font-size: 13px; font-weight: 600; opacity: .9; }
+  .or { text-align: center; font-size: 15px; }
   ul { list-style: none; display: grid; gap: 6px; color: var(--muted); font-weight: 600; }
   ul b { color: var(--ink); }
   footer { color: var(--done); font-size: 13px; text-align: center; margin-top: 8px; }
@@ -71,14 +82,11 @@
 <body>
 <main>
   <div class="kd">KnuckleDown</div>
-  <h1 id="h">Seated chair massage</h1>
-  <p id="blurb"></p>
-  <div class="facts" id="facts"></div>
-  <div class="live" id="live" hidden><span class="dot"></span><span id="live-text"></span></div>
-  <div class="yours" id="yours" hidden></div>
-  <section class="booked" id="booked" hidden aria-live="polite">
-    <div class="tag" id="bk-tag"></div>
-    <div><h2>You're in at</h2><div class="big" id="bk-time"></div><p id="bk-day"></p></div>
+  <section class="box" id="booked" hidden aria-live="polite">
+    <div class="in">
+      <div><div class="tag" id="bk-tag"></div><h2>You're in at</h2><div class="big" id="bk-time"></div><p id="bk-day"></p></div>
+      <svg class="k-tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" pathLength="1" transform="rotate(-90 32 32)"/><path d="M19 33l9 9 17-19" pathLength="1"/></svg>
+    </div>
     <ol>
       <li>Head to the chair about 5 minutes before your time.</li>
       <li>Kenn does a quick wellbeing form with you on his iPad.</li>
@@ -87,28 +95,41 @@
     <a class="pay" id="bk-pay" href="#" target="_blank" rel="noopener" hidden></a>
     <p class="or" id="bk-or"></p>
     <button class="ghost" id="bk-ics" type="button">Add to calendar</button>
-    <p id="bk-cancel">Can't make it? Tell Kenn or the venue so someone else can have the time.</p>
+    <p id="bk-news" hidden></p>
+    <p>Can't make it? Tell Kenn or the venue so someone else can have the time.</p>
   </section>
+  <h1 id="h">Seated chair massage</h1>
+  <p id="blurb"></p>
+  <div class="facts" id="facts"></div>
+  <div class="live" id="live" hidden><span class="dot"></span><span id="live-text"></span></div>
   <section class="box" id="book" hidden>
     <h2 id="book-h"></h2>
     <div class="days" id="days" role="group" aria-label="Pick a day" hidden></div>
-    <div class="slots" id="slots"></div>
+    <div class="slots" id="slots" data-parts></div>
     <p id="book-note"></p>
   </section>
-  <section class="box" id="ask" hidden>
-    <h2 id="ask-h"></h2>
-    <p>Your initials are all we need here. No name, no email.</p>
-    <input id="ini" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your initials" placeholder="AB">
+  <form class="box" id="ask" hidden novalidate>
+    <h2 class="q" id="ask-q"></h2>
+    <p id="ask-p"></p>
+    <input class="field ini" id="ini" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Your initials" placeholder="AB">
+    <label class="offer"><input type="checkbox" id="mail-on"><span>Email me news and offers <small>Optional. KnuckleDown's next dates here, and the odd offer.</small></span></label>
+    <div class="mail" id="mail-box" hidden>
+      <input class="field" id="mail" type="email" maxlength="254" autocomplete="email" enterkeyhint="go" aria-label="Your email" placeholder="you@example.com">
+      <p>Unsubscribe any time. We keep your address until you do, or for 2 years.</p>
+      <details><summary>How we look after it</summary><p>We use it only for these emails, because you ticked the box, and never pass it on. It sits in our own list, stored in London by Supabase, and is not tied to your booking. To see it or have it deleted, write to info@knuckledown.app. If you are unhappy with how we handle it, you can complain to the ICO at ico.org.uk.</p></details>
+    </div>
     <div class="msg" id="ask-msg" role="status"></div>
     <button class="go" id="ask-go">Put me on the list</button>
-    <button class="ghost" id="ask-back">Back to times</button>
-  </section>
+    <button class="ghost" id="ask-back" type="button">Back to times</button>
+  </form>
   <section class="box" id="later" hidden><h2>Coming up</h2><ul id="later-list"></ul></section>
   <p id="state" role="status">Loading…</p>
   <footer>The list is live. Times shown are for the day named above. Walk-ups are welcome when the chair is free.</footer>
 </main>
 
 <script src="sessions-config.js"></script>
+<script src="motion/stage.js"></script>
+<script src="motion/booking.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -141,87 +162,121 @@
   const load = () => DEMO ? demo.load() : rpc('sess_public', { p_slug: slug });
   const join = (day, time, ini) => DEMO ? demo.join(day, time) : rpc('sess_public_join', { p_slug: slug, p_day: day, p_time: time, p_initials: ini });
 
+  // The sign-up list the taster page already uses. It gets the address, the words the box was ticked under, and the venue.
+  const signUp = async (email, words) => {
+    if (DEMO) return;
+    const r = await fetch(KD.url + '/functions/v1/snn-signup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, consent: true, consent_text: words, source: 'booking-page', page_ref: slug }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+  };
+
   // ---- page ---------------------------------------------------------------
-  let D = null, picked = null, lastOk = 0, asking = false, sel = null;
-  const d0 = () => ((Array.isArray(D.days) && D.days.length ? D.days : [D.day]).find(x => x && x.day === sel)) || D.day;
+  // Each step changes at once inside change(); motion/booking.js then plays the move, and may be missing.
+  const change = window.KDMotion?.change || (fn => fn());
+  // Write only what is new, so a tap that straddles the ten-second refresh keeps its target.
+  const setHTML = (el, html) => { if (el.kdHtml !== html) { el.kdHtml = html; el.innerHTML = html; } };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // data-fly names a time, so the one you pick can travel from the list, to the question, to "You're in".
+  const flyTime = (day, time) => `<span data-fly="${day} ${time}">${time}</span>`;
+  const main = document.querySelector('main');
+  let D = null, sel = null, pick = null, seat = 0, news = '', lastOk = 0;      // pick: the time being asked about. seat: how far down the list it was.
   function render() {
     if (!D) return;
-    if (!D.found) { $('h').textContent = 'This link is not in use'; $('state').textContent = 'Ask the venue for the current KnuckleDown link.'; ['live', 'book', 'ask', 'later', 'yours'].forEach(i => $(i).hidden = true); return; }
+    if (!D.found) { pick = null; main.dataset.step = 'gone'; setHTML($('h'), 'This link is not in use'); $('state').textContent = 'Ask the venue for the current KnuckleDown link.'; ['live', 'book', 'booked', 'ask', 'later'].forEach(i => $(i).hidden = true); return; }
     // Bookable days: every session day in the next four weeks (older servers send only the next day).
     const list = Array.isArray(D.days) && D.days.length ? D.days : D.day ? [D.day] : [];
     if (!list.some(x => x.day === sel)) sel = list.length ? list[0].day : null;
     const nd = D.day, d = list.find(x => x.day === sel) || null;
     const v = D.venue, nowMin = toMin(D.now), price = v.price_pence > 0 ? '£' + (v.price_pence / 100).toFixed(v.price_pence % 100 ? 2 : 0) : '';
+    const dayName = day => day === D.today ? 'Today' : niceDay(day);
     document.title = `KnuckleDown at ${v.name}`;
-    $('h').textContent = `Chair massage at ${v.name}`;
-    $('blurb').textContent = v.blurb || '';
+    setHTML($('h'), esc(`Chair massage at ${v.name}`));
+    setHTML($('blurb'), esc(v.blurb));
     const facts = [`${v.session_min} minutes`]; if (price) facts.push(price + (v.pay_url ? ', pay now or at the chair' : ', pay at the chair by card or phone')); if (v.where) facts.push(v.where);
-    $('facts').replaceChildren(...facts.map(f => { const s = document.createElement('span'); s.className = 'fact'; s.textContent = f; return s; }));
+    setHTML($('facts'), facts.map(f => `<span class="fact">${esc(f)}</span>`).join(''));
     $('state').textContent = '';
     let mine = getMine(); if (mine && mine.day < D.today) mine = null;
+    main.dataset.step = pick ? 'ask' : mine ? 'in' : 'pick'; main.dataset.day = sel;
 
     // live line
-    const live = $('live'), nextToday = nd && nd.day === D.today, isToday = d && d.day === D.today;
-    live.hidden = !nd; live.className = 'live';
+    const nextToday = nd && nd.day === D.today, isToday = d && d.day === D.today;
+    $('live').hidden = !nd;
     if (nd) {
-      const started = nextToday && nowMin >= toMin(nd.start);
-      if (nextToday && nd.chair_busy) { const m = Math.ceil(nd.chair_free_in_sec / 60); live.classList.add('busy');
-        $('live-text').innerHTML = `Someone is in the chair now<small>${m > 0 ? `Done in about ${m} minute${m === 1 ? '' : 's'}` : 'Just finishing'}${nd.waiting ? ` · ${nd.waiting} waiting` : ''}</small>`; }
-      else if (started) { live.classList.add('free'); $('live-text').innerHTML = nd.waiting ? `Between sessions<small>${nd.waiting} booked and waiting</small>` : `The chair is free right now<small>Come over, or pick a time below</small>`; }
-      else $('live-text').innerHTML = nextToday ? `Today from ${nd.start} to ${nd.end}<small>Pick a time below</small>` : `Next session: ${niceDay(nd.day)}<small>${nd.start} to ${nd.end}</small>`;
+      const started = nextToday && nowMin >= toMin(nd.start), m = Math.ceil(nd.chair_free_in_sec / 60);
+      const [mood, line, more] = nextToday && nd.chair_busy ? ['busy', 'Someone is in the chair now', `${m > 0 ? `Done in about ${m} minute${m === 1 ? '' : 's'}` : 'Just finishing'}${nd.waiting ? ` · ${nd.waiting} waiting` : ''}`]
+        : started ? ['free', ...(nd.waiting ? ['Between sessions', `${nd.waiting} booked and waiting`] : ['The chair is free right now', 'Come over, or pick a time below'])]
+        : ['', ...(nextToday ? [`Today from ${nd.start} to ${nd.end}`, 'Pick a time below'] : [`Next session: ${niceDay(nd.day)}`, `${nd.start} to ${nd.end}`])];
+      $('live').className = 'live ' + mood; setHTML($('live-text'), `${line}<small>${more}</small>`);
     }
 
     // times
-    const book = $('book'), ask = $('ask'); book.hidden = !d || asking; ask.hidden = !asking;
-    if (d && !asking) {
+    $('book').hidden = !d;
+    if (d) {
       $('book-h').textContent = list.length > 1 ? 'Pick a day, then a time' : isToday ? `Today's times` : `Times for ${niceDay(d.day)}`;
-      const chips = $('days'); chips.hidden = list.length < 2;
-      chips.replaceChildren(...(list.length < 2 ? [] : list.map(x => { const b = document.createElement('button'), dt = new Date(x.day + 'T12:00:00Z');
-        b.type = 'button'; b.setAttribute('aria-pressed', String(x.day === sel));
-        b.innerHTML = x.day === D.today ? `Today<small>${x.start}–${x.end}</small>` : `${dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}<small>${x.start}–${x.end}</small>`;
-        b.onclick = () => { sel = x.day; render(); }; return b; })));
-      const taken = new Set(d.taken), cells = [];
-      for (let m = toMin(d.start); m + v.session_min <= toMin(d.end); m += v.slot_min) {
-        if (isToday && m + v.session_min < nowMin) continue;
-        const t = hm(m), b = document.createElement('button'), isMine = mine && mine.day === d.day && mine.time === t;
-        b.innerHTML = `${t}<small>${isMine ? 'yours' : taken.has(t) ? 'taken' : 'open'}</small>`;
-        if (isMine) { b.className = 'mine'; b.disabled = true; } else if (taken.has(t)) b.disabled = true; else b.onclick = () => { picked = t; asking = true; $('ask-msg').textContent = ''; render(); setTimeout(() => $('ini').focus(), 50); };
-        cells.push(b);
+      $('days').hidden = list.length < 2;
+      setHTML($('days'), list.map(x => `<button type="button" data-day="${x.day}">${x.day === D.today ? 'Today' : new Date(x.day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}<small>${x.start}–${x.end}</small></button>`).join(''));
+      for (const b of $('days').children) b.setAttribute('aria-pressed', b.dataset.day === sel);
+      const times = [];
+      for (let m = toMin(d.start); m + v.session_min <= toMin(d.end); m += v.slot_min) if (!isToday || m + v.session_min >= nowMin) times.push(hm(m));
+      setHTML($('slots'), times.map(t => `<button type="button" data-t="${t}">${flyTime(d.day, t)}<small></small></button>`).join(''));
+      $('slots').dataset.day = d.day;
+      let open = 0;
+      for (const b of $('slots').children) {
+        const t = b.dataset.t, is = mine && mine.day === d.day && mine.time === t ? 'yours' : d.taken.includes(t) ? 'taken' : 'open';
+        b.disabled = is !== 'open'; b.className = is; setHTML(b.lastChild, is); if (is === 'open') open++;
+        b.firstChild.dataset.fly = is === 'yours' ? '' : d.day + ' ' + t;               // your own time is up in "You're in"
       }
-      $('slots').replaceChildren(...cells);
-      const free = cells.filter(b => !b.disabled).length;
-      $('book-note').textContent = !cells.length ? (isToday ? 'No times left today.' : 'No times on this day.') : free ? `${free} open. Tap a time to put your initials on it.` : 'Every time is taken. Gaps do open up, so check back, or ask at the chair.';
+      $('book-note').textContent = !times.length ? (isToday ? 'No times left today.' : 'No times on this day.') : open ? `${open} open. Tap a time to put your initials on it.` : 'Every time is taken. Gaps do open up, so check back, or ask at the chair.';
     }
-    if (asking) $('ask-h').textContent = `${picked}${isToday ? ' today' : ' on ' + niceDay(d.day)}`;
-    $('yours').hidden = true; $('booked').hidden = !mine;
+
+    // the question, and then "You're in"
+    $('ask').hidden = !pick;
+    if (pick) { setHTML($('ask-q'), `${flyTime(pick.day, pick.time)}<span>. Your initials?</span>`); $('ask-p').textContent = `${dayName(pick.day)} at ${v.name}. Initials are all we need to hold your time.`; }
+    $('booked').hidden = !mine;
     if (mine) {
       $('bk-tag').textContent = mine.ini ? `${mine.ini} · on the list` : 'On the list';
-      $('bk-time').textContent = mine.time;
-      $('bk-day').textContent = (mine.day === D.today ? 'Today' : niceDay(mine.day)) + ' at ' + v.name;
+      setHTML($('bk-time'), flyTime(mine.day, mine.time));
+      $('bk-day').textContent = `${dayName(mine.day)} at ${v.name}`;
       const pay = $('bk-pay'), payable = price && v.pay_url;
       pay.hidden = !payable;
-      if (payable) { pay.textContent = `Pay now, save a minute later · ${price}`;
+      if (payable) { setHTML(pay, `Pay now · ${price}<small>Saves a minute at the chair</small>`);
         pay.href = v.pay_url + (v.pay_url.includes('?') ? '&' : '?') + 'client_reference_id=' + encodeURIComponent([slug, mine.day.replace(/-/g, ''), mine.time.replace(':', ''), mine.ini || ''].filter(Boolean).join('-')); }
       $('bk-or').textContent = !price ? '' : payable ? 'or pay at the chair. Paid already? Show your payment screen when you sit down.' : `${price}, paid at the chair by card or phone.`;
+      $('bk-news').hidden = !news; $('bk-news').textContent = news;
     }
 
     const later = (D.upcoming || []).filter(u => !list.some(x => x.day === u.day));
     $('later').hidden = !later.length;
-    $('later-list').replaceChildren(...later.map(u => { const li = document.createElement('li'); li.innerHTML = `<b>${niceDay(u.day)}</b> ${u.start} to ${u.end}`; return li; }));
+    setHTML($('later-list'), later.map(u => `<li><b>${niceDay(u.day)}</b> ${u.start} to ${u.end}</li>`).join(''));
     if (!list.length && !later.length) $('state').textContent = 'No session days are set just now. Check back soon.';
   }
 
-  const why = { taken: 'That time has just been taken. Pick another.', past: 'That time has passed. Pick a later one.', initials: 'Type one to three letters.', limit: 'Those initials already have two times that day.', day: 'That day is no longer open. Refresh the page.', time: 'That time is not available. Pick another.', venue: 'This link is not in use.' };
-  $('ask-go').onclick = async () => {
-    const ini = $('ini').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); if (!ini) { $('ask-msg').textContent = why.initials; return; }
+  $('days').onclick = e => { const b = e.target.closest('button'); if (b) change(() => { sel = b.dataset.day; render(); b.scrollIntoView({ inline: 'center', block: 'nearest' }); }); };
+  $('slots').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
+    change(() => { seat = scrollY; pick = { day: sel, time: b.dataset.t }; $('ask-msg').textContent = ''; render(); scrollTo(0, 0); $('ini').focus({ preventScroll: true }); }); };
+  const backToTimes = () => change(() => { pick = null; render(); scrollTo(0, seat); });
+  $('ask-back').onclick = backToTimes;
+  $('mail-on').onchange = () => change(() => { $('mail-box').hidden = !$('mail-on').checked; if ($('mail-on').checked) $('mail').focus(); });
+
+  const why = { taken: 'That time has just been taken. Pick another.', past: 'That time has passed. Pick a later one.', initials: 'Type one to three letters.', limit: 'Those initials already have two times that day.', day: 'That day is no longer open. Refresh the page.', time: 'That time is not available. Pick another.', venue: 'This link is not in use.', email: 'Check the email address, or untick the box.' };
+  $('ask').onsubmit = async e => {
+    e.preventDefault();
+    const asked = pick, ini = $('ini').value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3), email = $('mail-on').checked && $('mail').value.trim();
+    const missing = !ini ? 'initials' : email !== false && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? 'email' : '';
+    if (missing) { $('ask-msg').textContent = why[missing]; $(missing === 'email' ? 'mail' : 'ini').focus(); return; }
     $('ask-go').disabled = true; $('ask-msg').textContent = 'Saving…';
-    try { const r = await join(d0().day, picked, ini);
-      if (r.ok) { setMine({ day: r.day, time: r.time, ini }); asking = false; $('ini').value = ''; await refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-      else { $('ask-msg').textContent = why[r.why] || 'Could not save. Try again.'; if (r.why === 'taken' || r.why === 'past' || r.why === 'time' || r.why === 'day') { await refresh(); setTimeout(() => { asking = false; render(); }, 1500); } }
+    try { const r = await join(asked.day, asked.time, ini);
+      if (r.ok) {
+        setMine({ day: r.day, time: r.time, ini }); news = email ? 'Saving your email…' : '';
+        const words = [$('mail-on').parentElement, $('mail-box')].map(el => el.textContent).join(' ').replace(/\s+/g, ' ').trim();
+        change(() => { pick = null; $('ask').reset(); $('mail-box').hidden = true; render(); scrollTo(0, 0); });
+        refresh();
+        if (email) signUp(email, words).then(() => `News and offers will go to ${email}.`, () => 'Your email did not save, so we will not write to you. Your booking is safe.').then(text => { news = text; render(); });
+      }
+      else { $('ask-msg').textContent = why[r.why] || 'Could not save. Try again.'; if (r.why === 'taken' || r.why === 'past' || r.why === 'time' || r.why === 'day') { await refresh(); setTimeout(() => { if (pick === asked) backToTimes(); }, 1500); } }
     } catch (_) { $('ask-msg').textContent = 'No connection. Try again in a moment.'; }
     finally { $('ask-go').disabled = false; }
   };
-  $('ask-back').onclick = () => { asking = false; render(); };
   $('bk-ics').onclick = () => {
     const m = getMine(); if (!m || !D || !D.venue) return;
     const d = m.day.replace(/-/g, ''), st = m.time.replace(':', '') + '00', end = hm(toMin(m.time) + (D.venue.session_min || 15)).replace(':', '') + '00';
@@ -234,12 +289,11 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
     a.download = 'knuckledown-' + d + '-' + st.slice(0, 4) + '.ics'; document.body.appendChild(a); a.click(); a.remove();
   };
-  $('ini').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('ask-go').click(); } });
 
   let busy = false;
   async function refresh() {
     if (busy) return; busy = true;
-    try { D = await load(); lastOk = Date.now(); render(); }
+    try { D = await load(); lastOk = Date.now(); main.dataset.step ? render() : change(render); }
     catch (_) { if (!D) $('state').textContent = 'Could not load the list. Check your connection; this page retries by itself.'; else if (Date.now() - lastOk > 45000) { $('live').hidden = true; $('state').textContent = 'Connection lost. The times shown may be out of date.'; } }
     finally { busy = false; }
   }

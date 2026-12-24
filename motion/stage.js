@@ -1,5 +1,6 @@
 // Tools for the screen changes: pictures of what was on screen, and moves that tidy up after
-// themselves. screens.js decides what moves. The lengths and curves live in screens.css.
+// themselves. screens.js (the iPad app) and booking.js (the booking page) decide what moves.
+// The lengths and curves live in screens.css.
 window.KDStage = (() => {
   const root = document.documentElement, body = document.body;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,6 +10,7 @@ window.KDStage = (() => {
   const still = () => calm.matches || document.hidden || root.dataset.motion === 'off' || !body.animate || !ms('screen');
   const beat = n => n * ms('screen') / 14;                             // 30 ms at full speed
   const px = n => n.toFixed(2) + 'px';
+  document.addEventListener('touchstart', () => {}, { passive: true }); // iPad and iPhone show :active only with this
 
   // ---- moves, by area: a new change in an area takes over from the last one ------------------
   const live = new Map();
@@ -45,28 +47,62 @@ window.KDStage = (() => {
   const moving = new WeakMap();
   function see(el, keep, place) {
     const at = moving.get(el) || el, box = at.getBoundingClientRect(), { backgroundColor, borderRadius } = getComputedStyle(at);
-    const { color, fontSize, fontWeight, lineHeight, letterSpacing } = getComputedStyle(el);
-    const it = { el, place, box, color, words: el.textContent, size: parseFloat(fontSize),
+    const { color, fontSize, fontWeight, lineHeight, letterSpacing } = getComputedStyle(el), size = parseFloat(fontSize);
+    const it = { el, place, box, color, words: el.textContent, size,
       shape: { left: px(box.left), top: px(box.top), width: px(box.width), height: px(box.height), backgroundColor, borderRadius } };
     if (!keep) return it;
     const ghost = it.ghost = el.cloneNode(true), scroll = el.scrollTop;
     ghost.querySelectorAll('iframe').forEach(f => f.remove());
     [ghost, ...ghost.querySelectorAll('[id]')].forEach(n => n.removeAttribute('id'));
     ghost.classList.add('kd-ghost'); ghost.inert = true; ghost.setAttribute('aria-hidden', 'true');
-    Object.assign(ghost.style, it.shape, { color, fontSize, fontWeight, lineHeight, letterSpacing });
+    // Line height as a multiple of the size, so smaller words inside keep their own.
+    Object.assign(ghost.style, it.shape, { color, fontSize, fontWeight, lineHeight: parseFloat(lineHeight) / size || 'normal', letterSpacing });
     it.show = (home = body) => { home.prepend(ghost); ghost.scrollTop = scroll; return ghost; };
     return it;
   }
   // The picture takes on the new shape while its words fade. The real panel shows its own words
   // on top and gets its colour back when the shape has landed.
-  function reshape(area, from, to) {
+  function reshape(area, from, to, out = 'none') {
     const ghost = from.show(), duration = ms('screen');
-    [...ghost.children].forEach(c => go(area, c, 'none', null));
+    [...ghost.children].forEach(c => go(area, c, out, null));
     run(area, ghost, { color: ['transparent'], offset: [1] }, { duration: ms('fast'), fill: 'both', easing: 'ease-out' });
     run(area, ghost, [from.shape, to.shape], { duration, fill: 'both' }, () => { moving.delete(to.el); ghost.remove(); });
     run(area, to.el, { backgroundColor: ['transparent', 'transparent'] }, { duration });
     moving.set(to.el, ghost);
   }
 
-  return { still, token, ms, curve, beat, px, run, settle, later, come, go, travel, scrim, see, reshape };
+  // ---- a whole change ------------------------------------------------------------------------
+  // Whoever is on both screens travels to their new place. Returns the ones on their way.
+  function travellers(area, was, now) {
+    const going = new Set();
+    now.people.forEach((to, key) => { if (was.people.has(key)) { travel(area, was.people.get(key), to); going.add(to.el); } });
+    // They leave the picture of the old screen as they set off.
+    Object.values(was.places).forEach(p => p.ghost.querySelectorAll('[data-fly]').forEach(x => {
+      if (now.people.has(x.dataset.fly)) x.style.visibility = 'hidden'; }));
+    return going;
+  }
+  // Brings in everything in a place, one after another, except whoever is already on the way.
+  // data-parts marks a place whose parts come in one by one.
+  function arrive(area, el, going, beats, from) {
+    if (going.has(el)) return beats;
+    if (!el.matches('[data-parts]') && ![...going].some(x => el.contains(x))) { come(area, el, beats, from); return beats + .5; }
+    run(area, el, { backgroundColor: ['transparent'], offset: [0] }, { duration: ms('default'), delay: beat(beats) });
+    return [...el.children].reduce((n, c) => arrive(area, c, going, n, from), beats);
+  }
+  // Makes change(fn): runs fn at once, in one go, then plays what is different from look(true).
+  // Changes inside a change count as one. If a picture or a move fails, the change has still been made.
+  function watch(look, play) {
+    let busy = false;
+    return fn => {
+      if (busy || still()) return fn();
+      let was = null, result;
+      try { was = look(true); } catch (e) { console.warn('motion', e); }
+      busy = true;
+      try { result = fn(); } finally { busy = false; }
+      try { if (was) play(was); } catch (e) { console.warn('motion', e); settle(); }
+      return result;
+    };
+  }
+
+  return { token, ms, curve, px, run, settle, later, come, go, travel, scrim, see, reshape, travellers, arrive, watch };
 })();

@@ -224,7 +224,7 @@
 <!-- client sign-in -->
 <div class="layer" id="kiosk">
   <div class="top"><div class="kd">KnuckleDown</div><button class="hold" id="k-hold">Kenn: press and hold to return</button></div>
-  <div class="k-mid" id="k-mid"></div>
+  <div class="k-mid" id="k-mid" data-parts></div>
 </div>
 
 <!-- wellbeing form, framed from the Mac -->
@@ -493,7 +493,8 @@
   let scene = '';
   function render() {
     const q = queue(), v = venue(), was = scene;
-    scene = S.lastOk ? [!day(), q.now?.id, q.next?.id, q.then?.id, q.now && v && leftOf(q.now, v) <= 0].join() : '';
+    scene = S.lastOk ? [!day(), q.now?.id, q.next?.id, q.then?.id, q.now && v && leftOf(q.now, v) <= 0,
+      $('list').classList.contains('show') && live().map(s => s.id)].join() : '';
     if (was && was !== scene) change(paint); else paint();
   }
   function paint() {
@@ -612,8 +613,8 @@
     if (K.step === 'pick') {
       const L = lon(), taken = new Set(live().map(s => T(s.slot_time))), nf = nextFree();
       const cells = slotTimes(d, v).filter(t => toMin(t) + v.session_min > L.min).map(t => taken.has(t) ? `<button class="k-slot x" disabled>${t}<small>taken</small></button>`
-        : `<button class="k-slot${t === nf ? ' pick' : ''}" data-t="${t}">${flyTime(t)}<small>${t === nf ? 'next free' : 'free'}</small></button>`).join('');
-      mid.innerHTML = `<div class="k-big">Pick a time for your ${v.session_min}-minute massage</div><div class="k-slots">${cells || '<p class="k-sub">No times left today.</p>'}</div><div class="k-sub">Booked already? Tell Kenn your time.</div>`;
+        : `<button class="k-slot${t === nf ? ' pick' : ''}" data-t="${t}">${flyTime(t)}<small>${t === nf ? 'next open' : 'open'}</small></button>`).join('');
+      mid.innerHTML = `<div class="k-big">Pick a time for your ${v.session_min}-minute massage</div><div class="k-slots" data-parts>${cells || '<p class="k-sub">No times left today.</p>'}</div><div class="k-sub">Booked already? Tell Kenn your time.</div>`;
       mid.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { K.time = b.dataset.t; K.step = 'ini'; renderKiosk(); });
     } else if (K.step === 'ini') {
       mid.innerHTML = `<div class="k-big">${flyTime(K.time)}<span>. Your initials?</span></div><input id="k-ini" class="k-ini" maxlength="3" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your initials"><div class="msg" id="k-msg"></div>
