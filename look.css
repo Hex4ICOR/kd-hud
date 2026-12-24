@@ -5,7 +5,7 @@
 @font-face { font-family: Montserrat; src: url('fonts/Montserrat-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: Montserrat; src: url('fonts/Montserrat-600.woff2') format('woff2'); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: Montserrat; src: url('fonts/Montserrat-800.woff2') format('woff2'); font-weight: 800 900; font-display: swap; }
-:root { color-scheme: dark; --bg: #1C1A18; --panel: #2A2623; --ink: #F2EEEA; --muted: #A89E94; --now: #B85A1A; --next: #3A3632; --next-ink: #F0A868;
+:root { color-scheme: dark; --bg: #1C1A18; --panel: #2A2623; --ink: #F2EEEA; --muted: #A89E94; --now: #B85A1A; --brand: #D2691E; --next: #3A3632; --next-ink: #F0A868;
   --ok: #7BC47F; --warn: #F0A868; --done: #6F6862; --edge: #4A443F; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -13,7 +13,7 @@ body { background: var(--bg); color: var(--ink); font-family: Montserrat, -apple
   padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
 [hidden] { display: none !important; }
 p { color: var(--muted); }
-.kd { color: var(--now); font-weight: 900; font-size: clamp(22px, 6.7vw, 26px); letter-spacing: -.01em; text-decoration: none; }
+.kd { color: var(--brand); font-weight: 900; font-size: clamp(22px, 6.7vw, 26px); letter-spacing: -.01em; text-decoration: none; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
 
 /* A page's heading. What it is about is the large part, on a line of its own. */

@@ -754,7 +754,7 @@
         <label>Wellbeing form address on the Mac<input name="form_url" type="url" value="${esc(v.form_url || '')}" placeholder="${esc(knownFormOrigin() || 'https://…ts.net')}/kd/screen"></label>
         <label>What it is (shown on the public page)<textarea name="blurb" rows="2">${esc(v.blurb)}</textarea></label>
         <label>Where to find you<input name="where_text" value="${esc(v.where_text)}"></label>
-        ${'listed' in v ? `<label class="listed"><input name="listed" type="checkbox"${v.listed ? ' checked' : ''}><span>Show on the website <small>People can then pick it at knuckledown.app and book.knuckledown.app. The link below works either way.</small></span></label>` : ''}
+        ${'listed' in v ? `<label class="listed"><input name="listed" type="checkbox" value="on"${v.listed ? ' checked' : ''}><span>Show on the website <small>People can then pick it at knuckledown.app and book.knuckledown.app. The link below works either way.</small></span></label>` : ''}
         <div class="line"><span class="link">${esc(pageLink(v))}</span><button class="b-small" type="button" data-copy="${esc(pageLink(v))}">Copy page link</button></div>
         <p class="msg" role="alert" data-venue-error hidden></p>
         <button class="b-primary" type="submit">Save ${esc(v.name)}</button></form></details>`).join('');

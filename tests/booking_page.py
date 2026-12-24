@@ -319,7 +319,14 @@ class OnTheWebsite(motion.Moves):
         self.page.locator("#venue-form [name=name]").fill("Fictional West")
         self.page.locator("#venue-form [name=mac_form]").fill("https://mac.invalid.ts.net/kd/screen")
         self.page.get_by_role("button", name="Add venue").click()
-        expect(self.page.locator("details[open]").get_by_label("Show on the website")).not_to_be_checked()   # a new one starts off it
+        box = self.page.locator("details[open]").get_by_label("Show on the website")
+        expect(box).not_to_be_checked()                        # a new one starts off it
+        self.page.evaluate("""() => addEventListener('click', e => {
+            if (e.target.closest('.venue-connect')) { window.held = e.defaultPrevented; e.preventDefault(); } })""")
+        for ticked in (True, False):                           # only an unsaved change holds its form back
+            box.set_checked(ticked)
+            self.page.click("details[open] a.venue-connect")
+            self.assertEqual(self.page.evaluate("held"), ticked)
 
 
 class OntoTheIPad(motion.Moves):
