@@ -99,7 +99,7 @@
 <script src="motion/booking.js"></script>
 <script>
 (() => {
-  const { rpc, signUp, calendar, toMin, hm, esc, niceDay, lon } = window.KDVenues;
+  const { rpc, signUp, calendar, toMin, hm, esc, niceDay, lon, postcode } = window.KDVenues;
   const $ = id => document.getElementById(id), main = document.querySelector('main');
   const db = new URLSearchParams(location.search).get('demo') === '1' ? sample()
     : { times: code => rpc('taster_public', { p_postcode: code }), book: x => rpc('taster_book', x) };
@@ -109,8 +109,7 @@
   // data-fly names a time or the office, so either can travel from one step to the next.
   const flyTime = (day, time) => `<span data-fly="${day} ${time}">${time}</span>`, flyAt = at => `<b class="code" data-fly="at">${esc(at)}</b>`;
 
-  const tidy = text => { const m = /^([A-Z]{1,2}\d[\dA-Z]?)(\d[A-Z]{2})$/.exec(text.toUpperCase().replace(/[^A-Z0-9]/g, '')); return m ? m[1] + ' ' + m[2] : ''; };
-  const named = () => { try { return tidy(decodeURIComponent(location.hash.slice(1))); } catch (_) { return ''; } };
+  const named = () => { try { return postcode(decodeURIComponent(location.hash.slice(1))); } catch (_) { return ''; } };
   const kept = () => { try { const m = JSON.parse(localStorage.getItem('kd-taster')); return m && m.day >= lon().today ? m : null; } catch (_) { return null; } };
   // at: the office on screen, as a postcode. D: its times. pick: the time being asked about. mine: the visit booked from here.
   let at = named(), D = null, sel = null, pick = null, seat = 0, mine = kept(), news = '';
@@ -164,7 +163,7 @@
   }
   $('office').onsubmit = async e => {
     e.preventDefault();
-    const to = tidy($('pc').value); $('pc-msg').textContent = to ? '' : why.postcode;
+    const to = postcode($('pc').value); $('pc-msg').textContent = to ? '' : why.postcode;
     if (!to) return $('pc').focus();
     typed(to); $('pc-go').disabled = true; $('pc-go').textContent = 'Finding your times…'; $('pc').blur();
     if (await find(to, true)) { history.pushState({ asked: true }, '', link(to)); scrollTo(0, 0); }

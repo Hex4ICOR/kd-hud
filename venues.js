@@ -23,6 +23,8 @@ window.KDVenues = (() => {
   // The date and time in Glasgow, whatever the visitor's own clock says.
   const lon = () => { const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: KD.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { today: `${p.year}-${p.month}-${p.day}`, now: `${p.hour}:${p.minute}:00` }; };
+  // A full postcode, tidied up, or '' for anything else.
+  const postcode = text => { const m = /^([A-Z]{1,2}\d[\dA-Z]?)(\d[A-Z]{2})$/.exec(text.toUpperCase().replace(/[^A-Z0-9]/g, '')); return m ? m[1] + ' ' + m[2] : ''; };
   const pounds = pence => pence > 0 ? '£' + (pence / 100).toFixed(pence % 100 ? 2 : 0) : '';
   // Hands over a small file, such as a contact card, or a calendar entry with a reminder so many minutes ahead.
   function save(name, type, text) {
@@ -76,5 +78,5 @@ window.KDVenues = (() => {
     const inside = `<b data-fly="v ${esc(v.slug)}">${esc(v.name)}</b><span class="when">${here ? '<i class="dot"></i>' : ''}<span>${esc(when)}</span></span>${more ? `<span class="more">${esc(more)}</span>` : ''}`;
     return d ? `<a class="place${here ? ' here' : ''}" data-v="${esc(v.slug)}" href="${esc(href)}">${inside}</a>` : `<div class="place none">${inside}</div>`;
   }
-  return { rpc, signUp, save, calendar, live, sample, card, times, toMin, hm, esc, niceDay, lon, pounds };
+  return { rpc, signUp, save, calendar, live, sample, card, times, toMin, hm, esc, niceDay, lon, postcode, pounds };
 })();
