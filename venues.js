@@ -1,4 +1,4 @@
-// The venues people can book at. One list, for the website (site.html) and the booking page (v.html).
+// The venues people can book at. One list, for the website (knuckledown.app) and the booking page (v.html).
 // It comes from the KnuckleDown database: the venues Kenn has ticked "Show on the website" in Set-up, with their next
 // four weeks of days and how many times are free. Never initials, and never who booked.
 window.KDVenues = (() => {

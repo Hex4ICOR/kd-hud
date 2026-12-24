@@ -1,4 +1,4 @@
-/* The KnuckleDown look for the pages other people see: the booking page (v.html) and the website (site.html).
+/* The KnuckleDown look for the pages other people see: the booking page (v.html) and the website (knuckledown.app).
    Colours, panels and shapes are the Sessions iPad app's. The typeface is the brand's, and it is served from here.
    What moves, and for how long, is in motion/screens.css. */
 @font-face { font-family: Montserrat; src: url('fonts/Montserrat-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
