@@ -12,9 +12,10 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   const minutes = document.getElementById('promo-minutes');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const IDLE_MS = 60_000;
-  // Eight 80-second climbs, one file each. Every opening starts with the next one, and they follow on from there.
-  // Each file starts with the logo upright and the climber hanging under it, which is also how it ends.
-  const CLIMBS = [1, 2, 3, 4].flatMap(route => [['spaces', 'Spaces', route], ['jim', 'JIM', route]]);
+  // Eight 80-second clips, one file each: four climbs on the Spaces logo and four workouts on the JIM logo.
+  // Every opening starts with the next one, and they follow on from there. Each file ends on the pose it starts with.
+  const CLIMBS = [1, 2, 3, 4].flatMap(route => [
+    ['spaces', 'Spaces logo turning, with a climber on it', route], ['jim', 'Stick figure working out on the JIM logo', route]]);
   const CLIMB_S = 80, TURN_KEY = 'kd-promo-climb';
   let climb = 0;
   // The logo in the picture is the venue's, so KnuckleDown signs the poster itself.
@@ -33,7 +34,7 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
 
   function announce(index) {
     climb = index;
-    art.setAttribute('aria-label', `${CLIMBS[index][1]} logo turning, with a climber on it`);
+    art.setAttribute('aria-label', CLIMBS[index][1]);
     try { localStorage.setItem(TURN_KEY, after(index)); } catch (_) {}
   }
 
