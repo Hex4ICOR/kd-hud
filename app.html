@@ -159,6 +159,7 @@
   .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 700; }
   .line small { color: var(--muted); font-weight: 500; }
   .link { color: var(--next-ink); word-break: break-all; font-size: 14px; -webkit-user-select: text; user-select: text; }
+  .taster { display: grid; gap: 10px; padding: 12px 0; border-top: 1px solid var(--next); } .taster p { font-size: 15px; -webkit-user-select: text; user-select: text; } .taster p a { color: var(--next-ink); }
   .venue-connect { display: flex; align-items: center; min-height: 44px; padding: 10px 14px; border-radius: 10px; background: var(--next); color: var(--next-ink); font-weight: 700; }
   #login { z-index: 50; align-items: center; justify-content: center; }
   #login .box { width: min(420px, 100%); }
@@ -330,7 +331,14 @@
       updVenue: (id, p) => q(sb.from('sess_venues').update(p).eq('id', id).select().single()),
       weekly: () => q(sb.from('sess_weekly').select('*').order('weekday')),
       addWeekly: r => q(sb.from('sess_weekly').insert(r).select().single()),
-      delWeekly: id => q(sb.from('sess_weekly').delete().eq('id', id))
+      delWeekly: id => q(sb.from('sess_weekly').delete().eq('id', id)),
+      tasters: async () => ({ visits: await q(sb.from('taster_visits').select('*').eq('status', 'booked').gte('day', lon().day).order('day').order('start_time')),
+        off: await q(sb.from('taster_off').select('day').gte('day', lon().day).order('day').limit(6)),
+        script: await q(sb.from('taster_script').select('made_at, used_at').maybeSingle()) }),
+      updTaster: (id, p) => q(sb.from('taster_visits').update(p).eq('id', id).select().single()),
+      closeDay: day => q(sb.from('taster_off').upsert({ day }, { ignoreDuplicates: true })),
+      openDay: day => q(sb.from('taster_off').delete().eq('day', day)),
+      tasterKey: () => q(sb.rpc('taster_script_key'))
     };
   }
   function demoDB() {
@@ -385,6 +393,10 @@
           days.push({ id: id(), venue_id: w.venue_id, day, start_time: w.start_time, end_time: w.end_time, from_weekly: true }); }); }
       days.sort((a, b) => a.day.localeCompare(b.day));
     }
+    const friday = plusDays(L.day, 3 + (12 - isoDow(plusDays(L.day, 3))) % 7);
+    const tasters = { script: null, off: [{ day: plusDays(friday, 10) }], visits: [
+      { id: 't1', day: friday, start_time: '10:45:00', travel_min: 35, company: 'Fictional Ltd', address: '1 Sample Street', postcode: 'G41 1AA', name: 'Sam Sample', email: 'sam@example.com', phone: '0141 496 0000', outside: false, supplement_pence: null },
+      { id: 't2', day: plusDays(friday, 3), start_time: '11:00:00', travel_min: 60, company: 'Made Up & Sons', address: '2nd floor, 9 Pretend Road', postcode: 'FK8 1AA', name: 'Ali Example', email: 'ali@example.com', phone: null, outside: true, supplement_pence: null }] };
     const ok = v => Promise.resolve(JSON.parse(JSON.stringify(v)));
     return {
       keepForReturn() {
@@ -404,13 +416,18 @@
       weekly: () => ok(weekly),
       addWeekly: r => { if (weekly.some(w => w.venue_id === r.venue_id && w.weekday === r.weekday)) return Promise.reject({ code: '23505' });
         const w = Object.assign({ id: id() }, r); weekly.push(w); fill(); return ok(w); },
-      delWeekly: i => { const k = weekly.findIndex(w => w.id === i); if (k >= 0) weekly.splice(k, 1); fill(); return ok(null); }
+      delWeekly: i => { const k = weekly.findIndex(w => w.id === i); if (k >= 0) weekly.splice(k, 1); fill(); return ok(null); },
+      tasters: () => ok({ ...tasters, visits: tasters.visits.filter(v => v.status !== 'cancelled') }),
+      updTaster: (i, p) => ok(Object.assign(tasters.visits.find(v => v.id === i), p)),
+      closeDay: day => { if (!tasters.off.some(x => x.day === day)) tasters.off.push({ day }); return ok(null); },
+      openDay: day => { tasters.off = tasters.off.filter(x => x.day !== day); return ok(null); },
+      tasterKey: () => { tasters.script = { made_at: new Date().toISOString(), used_at: null }; return ok('only-a-sample'); }
     };
   }
   const DB = DEMO ? demoDB() : realDB();
 
   // ---- state ---------------------------------------------------------------
-  const S = { venues: [], days: [], dayId: null, slots: [], lastOk: 0, err: '', signedIn: false, today: lon().day, weekly: [] };
+  const S = { venues: [], days: [], dayId: null, slots: [], lastOk: 0, err: '', signedIn: false, today: lon().day, weekly: [], tasters: null, script: '' };
   let outbox = DEMO ? [] : store.get('kd-sess-outbox', []);     // slot changes not yet saved
   const persistOutbox = () => { if (!DEMO) store.set('kd-sess-outbox', outbox); };
   const dayKey = PROMO_DEMO ? 'kd-sess-promo-demo-day' : DEMO ? 'kd-sess-demo-day' : 'kd-sess-day';
@@ -754,6 +771,36 @@
     u.searchParams.set('name', v.name);
     return u.href;
   }
+  // Free tasters, booked at book.knuckledown.app/taster. The email is written here and sent by Kenn, from Kenn's own mail app.
+  const tasterLink = DEMO ? new URL('taster.html?demo=1', location.href).href : 'https://book.knuckledown.app/taster';
+  function tasterMail(v) {
+    const when = `${new Date(v.day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} at ${T(v.start_time)}`;
+    const body = [`Hello ${v.name},`, `Your free taster is booked for ${when}, at ${v.address}, ${v.postcode}.`,
+      'We bring the chair and set it up. We need a quiet corner, two people for 15 minutes each, and about an hour in all.',
+      v.outside && `Your office is outside the SPT area, so this visit has a travel supplement of £${(v.supplement_pence / 100).toFixed(2)}. Please reply to say that is fine.`,
+      'KnuckleDown\ninfo@knuckledown.app'].filter(Boolean).join('\n\n');
+    return `mailto:${encodeURIComponent(v.email)}?subject=${encodeURIComponent('Your free KnuckleDown taster, ' + when)}&body=${encodeURIComponent(body)}`;
+  }
+  // taster-mail.gs, for Kenn's own Google account. A new one is shown with its key in it until Set-up is opened again.
+  function scriptBox(s) {
+    const at = s?.used_at && new Date(s.used_at), looked = at && at.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: KD.tz });
+    const says = !s ? 'not set up yet' : !at ? 'made, not started yet' : Date.now() - at < 36e5 ? `working, last looked ${looked}` : `not working since ${looked}`;
+    return `<div class="taster" id="script"><div class="line"><span>Email me each booking <small>${esc(says)}</small></span><button class="b-small" type="button" data-script="${s ? 'again' : 'first'}">${s ? 'Make a new script' : 'Make my script'}</button></div>
+      ${!S.script ? '<p>A small script in your own Google account emails you each new taster and puts the trip in your calendar.</p>' : `
+        <div class="line"><span>1. Copy the script <small>It holds the key to your list of visits, so keep it to yourself.</small></span><button class="b-small" type="button" data-copy>Copy the script</button></div>
+        <textarea rows="4" readonly aria-label="The script">${esc(S.script)}</textarea>
+        <p>2. Open <a href="https://script.new" target="_blank" rel="noopener">script.new</a> in the Google account that should get the emails. Paste the script over what is there, and save.</p>
+        <p>3. Pick start beside Run, press Run, and allow what Google asks. If Google says the app is not verified, press Advanced and carry on: it is your own script.</p>
+        <p>An email then says that it works.</p>`}</div>`;
+  }
+  const tasterBox = t => `<div class="box"><h2>Free tasters</h2><p style="font-size:14px;opacity:.75">Mondays and Fridays. You leave the city centre after 10:00 and are back by 14:00. A venue session on the day keeps its time.</p>
+      ${t.visits.map(v => `<div class="taster"><div class="line"><span>${esc(niceDay(v.day))} · ${T(v.start_time)} · ${esc(v.company)} <small>leave the city centre by ${hm(toMin(v.start_time) - v.travel_min)}</small></span><button class="b-small" data-cancel="${esc(v.id)}">Cancel</button></div>
+        <p>${esc(v.address)}, ${esc(v.postcode)}<br>${esc(v.name)} · ${esc(v.email)}${v.phone ? ` · <a href="tel:${esc(v.phone.replace(/[^\d+]/g, ''))}">${esc(v.phone)}</a>` : ''}</p>
+        ${v.outside ? `<form class="line" data-supplement="${esc(v.id)}"><label>Outside the SPT area. Travel supplement (£)<input name="pounds" type="number" min="0" step="0.01" required value="${v.supplement_pence == null ? '' : v.supplement_pence / 100}"></label><button class="b-small" type="submit">Save</button></form>` : ''}
+        ${v.outside && v.supplement_pence == null ? '' : `<a class="venue-connect" href="${esc(tasterMail(v))}">Email them to confirm</a>`}</div>`).join('') || '<p class="k-sub">None booked yet.</p>'}
+      ${t.off.map(x => `<div class="line"><span>${esc(niceDay(x.day))} <small>closed</small></span><button class="b-small" data-open="${esc(x.day)}">Open again</button></div>`).join('')}
+      <form id="off-form" class="line"><label>Close a day to tasters<input name="day" type="date" min="${lon().day}" required></label><button class="b-small" type="submit">Close it</button></form>
+      <div class="line"><span class="link">${esc(tasterLink)}</span><button class="b-small" type="button" data-copy="${esc(tasterLink)}">Copy page link</button></div>${scriptBox(t.script)}</div>`;
   function renderSetup(msg, venueId) {
     const L = lon(), vopts = S.venues.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
     const openedVenue = S.venues.find(v => v.id === venueId);
@@ -791,6 +838,7 @@
           <label>From<input name="start" type="time" step="300" value="18:00" required></label><label>Until<input name="end" type="time" step="300" value="21:00" required></label></div>
           <button class="b-primary" type="submit">Add this day</button></form></div>
       <div class="box"><h2>Weekly days</h2><p style="font-size:14px;opacity:.75">Each one adds that day every week, four weeks ahead, and the venue page can book them. To miss one date, use Skip this date above.</p>${weekly}</div>
+      ${S.tasters ? tasterBox(S.tasters) : ''}
       <h2 style="font-size:18px">Venues</h2>${venues}
       <form class="box" id="venue-form"><h2>Add a venue</h2><label>Name<input name="name" maxlength="100" required placeholder="Venue name"></label>
         ${knownFormOrigin() ? `<p>Wellbeing forms go to ${esc(knownFormOrigin())}</p>` : '<label>Private Mac form address (for wellbeing forms)<input name="mac_form" type="url" placeholder="https://…ts.net/kd/screen"></label>'}
@@ -805,7 +853,8 @@
     }
   }
   async function loadWeekly() { try { S.weekly = await DB.weekly(); } catch (_) { S.weekly = null; } }
-  const openSetup = async () => { change(() => { renderSetup(); $('setup').classList.add('show'); }); await loadWeekly(); renderSetup(); };
+  async function loadTasters() { try { S.tasters = await DB.tasters(); } catch (_) { S.tasters = null; } }
+  const openSetup = async () => { S.script = ''; change(() => { renderSetup(); $('setup').classList.add('show'); }); await Promise.all([loadWeekly(), loadTasters()]); renderSetup(); };
   function openLinkedVenue() {
     const id = new URLSearchParams(location.hash.slice(1)).get('venue');
     if (!id || !S.signedIn) return;
@@ -820,7 +869,7 @@
   }
   $('b-setup').onclick = openSetup; $('setup-close').onclick = () => change(() => $('setup').classList.remove('show'));
   $('setup-body').addEventListener('click', async e => {
-    const link = e.target.closest('a.venue-connect');
+    const link = e.target.closest('form a.venue-connect');
     if (link && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
       const form = link.closest('form');
       if ([...form.elements].some(field => field.name && (field.value !== field.defaultValue || field.checked !== field.defaultChecked))) {
@@ -840,8 +889,17 @@
         if (n && t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = `Remove and lose ${n} on the list?`; return; }
         await save(() => DB.delDay(t.dataset.del)); await poll(true); renderSetup('Day removed.'); }
       if (t.dataset.delweekly) { await save(() => DB.delWeekly(t.dataset.delweekly)); await loadWeekly(); await poll(true); renderSetup('Weekly day stopped. Days already booked stay on the list.'); }
+      if (t.dataset.cancel) { const v = S.tasters.visits.find(x => x.id === t.dataset.cancel);
+        if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Cancel this visit?'; return; }
+        await save(() => DB.updTaster(v.id, { status: 'cancelled' })); await loadTasters(); renderSetup(`Taster cancelled. ${v.name} is not told until you write to ${v.email}.`); }
+      if (t.dataset.open) { await save(() => DB.openDay(t.dataset.open)); await loadTasters(); renderSetup('Day open to tasters again.'); }
+      if (t.dataset.script) { if (t.dataset.script === 'again' && t.dataset.sure !== '1') { t.dataset.sure = '1'; t.textContent = 'Make one? The old one stops.'; return; }
+        const file = await fetch('taster-mail.gs'); if (!file.ok) throw new Error('the script did not load');
+        const text = await file.text(), key = await save(() => DB.tasterKey());
+        S.script = text.replace('{{address}}', KD.url).replace('{{public}}', KD.key).replace('{{key}}', key);
+        await loadTasters(); renderSetup('Your script is ready.'); $('script').scrollIntoView({ block: 'nearest' }); }
       if (t.dataset.use) { store.set(dayKey, { day: lon().day, id: t.dataset.use }); await poll(true); renderSetup('Board switched.'); }
-      if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); t.textContent = 'Copied'; } catch (_) { t.textContent = 'Press and hold the link to copy'; } }
+      if ('copy' in t.dataset) { try { await navigator.clipboard.writeText(t.dataset.copy || S.script); t.textContent = 'Copied'; } catch (_) { t.textContent = `Press and hold the ${t.dataset.copy ? 'link' : 'script'} to copy`; } }
     } catch (err) { renderSetup('Could not save: ' + (err.message || 'check the connection')); }
   });
   $('setup-body').addEventListener('submit', async e => {
@@ -855,6 +913,8 @@
         await save(() => DB.addDay({ venue_id: v.venue, day: v.day, start_time: v.start, end_time: v.end })); await poll(true); renderSetup('Day added.'); }
       else if (f.id === 'weekly-form') { if (v.end <= v.start) return renderSetup('Until must be later than From.');
         await save(() => DB.addWeekly({ venue_id: v.venue, weekday: +v.weekday, start_time: v.start, end_time: v.end })); await loadWeekly(); await poll(true); renderSetup('Weekly day added. The next four weeks are on the list.'); }
+      else if (f.id === 'off-form') { await save(() => DB.closeDay(v.day)); await loadTasters(); renderSetup(`${niceDay(v.day)} is closed to new tasters. Any already booked that day stay.`); }
+      else if (f.dataset.supplement) { await save(() => DB.updTaster(f.dataset.supplement, { supplement_pence: Math.round(v.pounds * 100) })); await loadTasters(); renderSetup('Supplement saved. It is in the email to them now.'); }
       else if (f.id === 'venue-form') { const slug = v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'venue';
         const origin = v.mac_form ? privateForm(v.mac_form.trim())?.origin : knownFormOrigin();
         if (v.mac_form && !origin) throw new Error('Enter the private Mac form address ending in /kd/screen.');

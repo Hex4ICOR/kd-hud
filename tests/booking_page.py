@@ -1,10 +1,15 @@
 """Exercise the booking link: pick a venue, a time, initials, pay; the optional email offer; and the iPad list it lands on."""
 import json
+import re
+import sys
 import unittest
 
 import idle_promo as suite
 import idle_promo_states as states
 import screen_motion as motion
+
+sys.path.append(str(suite.ROOT))
+import stamp
 
 expect = suite.expect
 PAGE = suite.HOST + "/kd-hud/v.html"
@@ -22,6 +27,18 @@ TIME = "#slots [data-t='13:20']"
 MIDDLE = "el => { const r = el.getBoundingClientRect(); return [r.left, r.top + r.height / 2]; }"
 # Three people already wait on the iPad, so its board is full and only the list has room for a fourth.
 QUEUE = "fixture.slots = ['13:00', '13:20', '13:40'].map((t, i) => ({ id: 'q' + i, day_id: 'north-day', slot_time: t, status: 'waiting', initials: 'Q' + i }));"
+
+
+class Files(unittest.TestCase):
+    def test_every_page_asks_for_the_files_it_was_tested_with(self):
+        self.assertEqual([page.name for page in stamp.pages(suite.ROOT)], ["taster.html", "v.html"])
+        self.assertEqual([page.name for page in stamp.pages(suite.ROOT) if stamp.stamped(page) != page.read_text(encoding="utf-8")], [], "run python3 stamp.py")
+
+    def test_the_company_is_named_the_way_the_law_asks(self):
+        for page in stamp.pages(suite.ROOT):
+            footer = re.search(r"<footer>(.*)</footer>", page.read_text(encoding="utf-8").replace("&nbsp;", " "), re.S)[1]
+            for part in ("Kenn Mann Massage and Bodywork Limited", "Registered in Scotland, number SC854327", "Registered office: 4th Floor", "G2 4HG"):
+                self.assertIn(part, footer, page.name)
 
 
 class Booking(motion.Moves):

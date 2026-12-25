@@ -54,7 +54,8 @@ class IdlePromo(PromoBrowser):
         expect(panel.get_by_text("Scan to book")).to_have_count(0)
         expect(panel.get_by_role("button", name="Back to board")).to_be_focused()
         art = panel.locator("#promo-climber")
-        expect(art).to_have_attribute("data", "promo/climber-traverse.svg")
+        expect(art).to_have_attribute("data", "promo/climb-spaces-1.svg")
+        expect(panel.get_by_role("img", name="KnuckleDown", exact=True)).to_be_visible()
         self.page.wait_for_function("document.querySelector('#promo-climber').contentDocument?.documentElement.localName === 'svg'")
         self.page.keyboard.press("Tab")
         expect(panel.get_by_role("button", name="Pause animation")).to_be_focused()
@@ -74,6 +75,51 @@ class IdlePromo(PromoBrowser):
         expect(self.page.locator("dialog#dlg")).not_to_be_visible()
         self.assertTrue(all(req.netloc == urlsplit(HOST).netloc for req in requests))
         self.assertFalse(any(req.path.endswith("/v.html") or "/rpc/" in req.path for req in requests))
+
+    CLOCK = "document.querySelector('%s')?.contentDocument?.documentElement"
+    ORDER = [f"promo/climb-{logo}-{route}.svg" for route in (1, 2, 3, 4) for logo in ("spaces", "jim")]
+
+    def ready(self, selector):
+        self.page.wait_for_function(self.CLOCK % selector + "?.localName === 'svg'", polling=50)
+
+    def test_all_eight_climbs_load_and_follow_on(self):
+        self.page.goto(BOARD + "?demo=1&promo=1")
+        art = self.page.locator("#promo-climber")
+        for name in self.ORDER + self.ORDER[:1]:
+            expect(art).to_have_attribute("data", name)
+            self.ready("#promo-climber")
+            self.assertGreater(art.evaluate("o => o.contentDocument.querySelectorAll('path').length"), 5)
+            self.assertFalse(art.evaluate("o => o.contentDocument.documentElement.animationsPaused()"))
+            self.ready(".promo-next")
+            self.assertTrue(self.page.evaluate(self.CLOCK % ".promo-next" + ".animationsPaused()"))
+            art.evaluate("o => o.contentDocument.documentElement.setCurrentTime(80)")
+            self.page.clock.run_for(200)
+        expect(self.page.locator("#promo-art object")).to_have_count(2)
+
+    def test_each_opening_starts_with_the_next_climb(self):
+        self.page.goto(BOARD + "?demo=1&promo=1")
+        art = self.page.locator("#promo-climber")
+        expect(art).to_have_attribute("data", self.ORDER[0])
+        self.page.keyboard.press("Escape")
+        self.page.get_by_role("button", name="Show promo").click()
+        expect(art).to_have_attribute("data", self.ORDER[1])
+        self.page.reload()
+        expect(art).to_have_attribute("data", self.ORDER[2])
+
+    def test_paused_climb_stays_and_a_missing_one_is_passed_over(self):
+        self.context.route("**/climb-jim-1.svg", lambda route: route.fulfill(status=404, body=""))
+        self.page.goto(BOARD + "?demo=1&promo=1")
+        art = self.page.locator("#promo-climber")
+        self.ready("#promo-climber")
+        self.ready(".promo-next")
+        expect(self.page.locator(".promo-next")).to_have_attribute("data", self.ORDER[2])
+        self.page.get_by_role("button", name="Pause animation").click()
+        art.evaluate("o => o.contentDocument.documentElement.setCurrentTime(80)")
+        self.page.clock.run_for(500)
+        expect(art).to_have_attribute("data", self.ORDER[0])
+        self.page.get_by_role("button", name="Play animation").click()
+        self.page.clock.run_for(200)
+        expect(art).to_have_attribute("data", self.ORDER[2])
 
     def test_full_idle_interval_and_no_click_through(self):
         self.page.goto(BOARD + "?demo=1&promo=1")
@@ -98,13 +144,13 @@ class IdlePromo(PromoBrowser):
         self.context.route("**/*", self.serve)
         page = self.context.new_page()
         artwork_requests = []
-        page.on("request", lambda req: artwork_requests.append(req.url) if "climber-traverse" in req.url else None)
+        page.on("request", lambda req: artwork_requests.append(req.url) if "/promo/climb-" in req.url else None)
         page.goto(BOARD + "?demo=1&promo=1")
         poster = page.locator("#promo")
         expect(poster).to_be_visible()
-        expect(poster.locator("#promo-still")).to_have_attribute("src", "promo/climber-traverse-still.svg")
+        expect(poster.locator("#promo-still")).to_have_attribute("src", "promo/climb-spaces-still.svg")
         expect(poster.locator("#promo-climber")).to_have_count(0)
-        self.assertNotIn(HOST + "/kd-hud/promo/climber-traverse.svg", artwork_requests)
+        self.assertEqual(artwork_requests, [HOST + "/kd-hud/promo/climb-spaces-still.svg"])
         expect(poster.get_by_role("button", name="Pause animation")).not_to_be_visible()
         page.touchscreen.tap(100, 210)
         expect(poster).not_to_be_visible()
