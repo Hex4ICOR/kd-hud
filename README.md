@@ -82,6 +82,8 @@ works (three steps). Leave the title empty for the poster alone.
 - The screens are words only: no code, no link, no initials and nothing about which times are open.
 - **Pause animation** also stops the screens turning. With reduced motion the first welcome screen
   stays put.
+- The climb on the poster waits while a welcome screen is up and carries on from the same pose
+  when the poster comes back, so each turn shows the next 12 seconds of it.
 - Preview with sample data: `app.html?demo=1&promo=1&welcome=Wellness%20day%20reset`.
 
 How it stays live:

@@ -65,10 +65,11 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   }
 
   // An SVG document exposes its SMIL clock. Pause and Play keep the exact pose.
+  // The climb also waits while a welcome screen covers it, and carries on when the poster is back.
   function syncClock() {
     const svg = clock(showing());
     if (!svg) return;
-    paused ? svg.pauseAnimations() : svg.unpauseAnimations();
+    paused || screen ? svg.pauseAnimations() : svg.unpauseAnimations();
     if (!waiting()) {
       const next = load(after(climb));
       next.className = 'promo-next';
@@ -79,7 +80,7 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   // At the end of a climb the next one takes over. If it has not loaded yet, this one goes round again.
   function followOn() {
     const old = showing(), next = waiting(), svg = clock(next);
-    if (paused || !svg || !(clock(old)?.getCurrentTime() >= CLIMB_S)) return;
+    if (paused || screen || !svg || !(clock(old)?.getCurrentTime() >= CLIMB_S)) return;
     svg.setCurrentTime(0);
     old.remove();
     next.id = 'promo-climber';
@@ -115,6 +116,7 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
     if (screen) panel.dataset.screen = String(screen); else delete panel.dataset.screen;
     welcome.hidden = !screen;
     for (const el of screens) el.hidden = el.dataset.screen !== String(screen);
+    syncClock();
   }
 
   function paintTurn() {

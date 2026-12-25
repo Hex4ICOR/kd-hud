@@ -211,6 +211,34 @@ class IdlePromo(PromoBrowser):
         self.assertFalse(any("Wellness" in req.query or "/rpc/" in req.path
                              for req in requests if not req.path.endswith("/app.html")))
 
+    def test_climb_waits_behind_a_welcome_screen_and_carries_on(self):
+        self.page.goto(BOARD + "?demo=1&promo=1&welcome=Wellness%20day%20reset")
+        panel = self.page.get_by_role("dialog", name="Seated acupressure")
+        art = self.page.locator("#promo-climber")
+        waits = "o => o.contentDocument.documentElement.animationsPaused()"
+        expect(panel).to_have_attribute("data-screen", "1")
+        self.ready("#promo-climber")
+        self.ready(".promo-next")
+        self.assertTrue(art.evaluate(waits))
+        # A climb that reaches its end behind a welcome screen does not change over unseen.
+        art.evaluate("o => o.contentDocument.documentElement.setCurrentTime(80)")
+        self.page.clock.run_for(500)
+        expect(art).to_have_attribute("data", self.ORDER[0])
+        art.evaluate("o => o.contentDocument.documentElement.setCurrentTime(30)")
+        self.page.clock.run_for(35_500)
+        self.assertIsNone(panel.get_attribute("data-screen"))
+        self.assertFalse(art.evaluate(waits))
+        # Pause on the poster holds the climb, and Play lets it go again.
+        self.page.get_by_role("button", name="Pause animation").click()
+        self.assertTrue(art.evaluate(waits))
+        self.page.get_by_role("button", name="Play animation").click()
+        self.assertFalse(art.evaluate(waits))
+        self.page.clock.run_for(12_000)
+        expect(panel).to_have_attribute("data-screen", "1")
+        self.assertTrue(art.evaluate(waits))
+        self.assertGreaterEqual(art.evaluate("o => o.contentDocument.documentElement.getCurrentTime()"), 30)
+        expect(art).to_have_attribute("data", self.ORDER[0])
+
     def test_welcome_stays_on_its_first_screen_with_reduced_motion(self):
         self.context.close()
         self.context = self.browser.new_context(viewport={"width": 1024, "height": 768}, reduced_motion="reduce")
