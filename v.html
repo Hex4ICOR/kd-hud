@@ -123,7 +123,7 @@
     if (!slug) {
       if (!V) return;
       document.title = 'KnuckleDown · Book a chair massage';
-      setHTML($('blurb'), 'A 15-minute seated acupressure massage. Fully clothed, no oils, no changing.');
+      setHTML($('blurb'), 'A 15-minute seated acupressure massage. Fully clothed, no\u00a0oils, no\u00a0changing.');
       setHTML($('places'), V.venues.map(v => card(v, V, link(v.slug))).join(''));
       return say('where', 'Pick your venue', V.venues.length ? '' : 'No venues are open for booking just now. Check back soon.');
     }

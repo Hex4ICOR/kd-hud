@@ -58,7 +58,7 @@
     <button class="ghost" id="bk-more" type="button">Book for another office</button>
   </section>
   <h1 id="h">Book a free taster</h1>
-  <p id="blurb">Seated acupressure for two of your team, at your own office. Fully clothed, no oils, and we bring the chair.</p>
+  <p id="blurb">Seated acupressure for two of your team, at your own office. Fully clothed, no&nbsp;oils, and we bring the chair.</p>
   <div class="facts" id="facts"><span class="fact">Free</span><span class="fact">2 people, 15 minutes each</span><span class="fact">Mondays and Fridays, 10:00&nbsp;to&nbsp;14:00</span></div>
   <form class="box" id="office" novalidate>
     <label for="pc"><h2>Your office postcode</h2></label>
@@ -135,7 +135,7 @@
       setHTML($('ask-p'), `<span>We come to </span>${flyAt(at)}<span> and need about an hour in all.</span>`);
     }
     if (mine) {
-      $('bk-tag').textContent = mine.company + ' · free taster';
+      $('bk-tag').textContent = mine.company + ' · free\u00a0taster';
       setHTML($('bk-time'), flyTime(mine.day, mine.time));
       setHTML($('bk-day'), `<span>${niceDay(mine.day)}, ${esc(mine.address)}, </span>${flyAt(mine.at)}`);
       $('bk-extra').hidden = mine.spt;
