@@ -26,7 +26,7 @@ LOOSE = """() => { const seen = [...document.querySelectorAll('dialog[open], .la
       if ([...e.parentElement.children].some(x => { const w = words(x); return x !== e && w.left >= own.left && w.left < own.right - .5 && w.top < own.bottom - 6 && w.bottom > own.top + 6; })) say('runs into the next'); }
     if (e.matches('button') && !e.querySelector('small') && !/^Save Spaces/.test(e.innerText) && words(e).height > 1.9 * parseFloat(getComputedStyle(e).fontSize)) say('needs two lines'); }
   return bad; }"""
-LEFTS = "s => [...new Set([...document.querySelectorAll(s)].filter(e => e.offsetWidth).map(e => Math.round(e.getBoundingClientRect().left)))].length"
+LINES = "([s, side]) => new Set([...document.querySelectorAll(s)].filter(e => e.offsetWidth).map(e => Math.round(e.getBoundingClientRect()[side]))).size"
 
 
 class FirstScreen(suite.PromoBrowser):
@@ -97,9 +97,11 @@ class FirstScreen(suite.PromoBrowser):
                 self.page.set_viewport_size(dict(zip(("width", "height"), size)))
                 with self.subTest(screen=screen, size=size):
                     self.assertEqual(self.page.evaluate(LOOSE), [])
-                    self.assertEqual(self.page.evaluate(LEFTS, ".foot-left button"), 2)
+                    self.assertEqual(self.page.evaluate(LINES, [".foot-left button", "left"]), 2)
+                    if screen == "in the chair":
+                        self.assertEqual(self.page.evaluate(LINES, ["#session button", "top"]), 1)
                     if screen == "board":
-                        self.assertEqual(self.page.evaluate(LEFTS, "#w-next, #w-then"), 1)
+                        self.assertEqual(self.page.evaluate(LINES, ["#w-next, #w-then", "left"]), 1)
                     if screen in ("pay", "pick a time"):                    # a step too tall for the phone still starts with its first line
                         first, area = self.page.evaluate("['#k-mid > *', '#k-mid'].map(s => document.querySelector(s).getBoundingClientRect().top)")
                         self.assertGreaterEqual(first, area - 1)

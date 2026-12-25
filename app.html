@@ -178,10 +178,11 @@
 
   /* A phone, or a narrow half of the iPad's screen: small buttons stand two by two, times and initials share their left edges, and no button breaks its words. */
   @media (max-width: 599px) {
-    button { text-wrap: balance; } .b-small, .actions button { white-space: nowrap; } .b-small { flex: none; } #session .actions button, dialog .actions button { padding-inline: 12px; }
+    button { text-wrap: balance; } .b-small, .actions button { white-space: nowrap; } .b-small { flex: none; }
+    #session .actions { flex-wrap: nowrap; } #session .actions button { font-size: 15px; } #session .actions button, dialog .actions button { padding-inline: 12px; }
     footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
     .foot-left { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; } .foot-left button { min-height: 44px; } #b-promo { grid-column: 1 / -1; }
-    .card { display: grid; grid-template-columns: minmax(max(58px, 13.2vw), auto) minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 2px 12px; padding: 8px 18px; }
+    .card { display: grid; grid-template-columns: minmax(max(58px, 13.2vw), auto) minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 2px 12px; padding: 6px 18px; }
     .label { grid-column: 1 / 3; } .next .who { font-size: clamp(26px, 9vw, 96px); } .tick { grid-area: 1 / 3 / 3; align-self: center; } .time:empty { display: none; } .time:empty + .who { grid-column: 1 / 3; }
     .s-who { gap: 12px; font-size: 15px; white-space: nowrap; } .s-next .tick { flex: 1 1 100%; text-align: left; }
     #dlg, #add { width: calc(100vw - 24px); max-width: none; padding: 18px; } dialog .actions .b-ghost { flex: 1 1 auto; }
