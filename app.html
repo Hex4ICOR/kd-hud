@@ -38,7 +38,13 @@
     gap: 14px; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
   }
   input, select, textarea { font: inherit; -webkit-user-select: text; user-select: text; color: var(--ink); background: var(--bg);
-    border: 1px solid #4A443F; border-radius: 10px; padding: 12px 14px; width: 100%; font-size: 17px; }
+    border: 1px solid #4A443F; border-radius: 10px; padding: 12px 14px; width: 100%; font-size: 17px; color-scheme: dark; }
+  /* An iPad or iPhone gives a date or time field a look and a width of its own, wider than the box it sits in. */
+  input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 48px; }
+  input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+  /* A menu's own arrow is almost black on an iPad, and close to the edge elsewhere. */
+  select { -webkit-appearance: none; appearance: none; min-height: 48px; padding-right: 32px; text-overflow: ellipsis;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23F2EEEA' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7.5l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 14px; }
   input:focus, select:focus, textarea:focus, button:focus-visible { outline: 3px solid var(--now); outline-offset: 1px; }
   header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .title { font-weight: 700; font-size: clamp(14px, 2.2vw, 20px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -165,6 +171,7 @@
   #login .box { width: min(420px, 100%); }
   .msg { color: var(--warn); font-weight: 700; min-height: 1.3em; font-size: 14px; }
   .demo-tag { color: var(--warn); font-weight: 800; }
+  .version { color: var(--muted); font-size: 13px; }
 </style>
 </head>
 <body>
@@ -195,6 +202,7 @@
     <button class="b-primary" id="nd-go">Start today's session</button>
     <div class="msg" id="nd-msg"></div>
   </div>
+  <p class="version" id="nd-version"></p>
 </section>
 
 <footer>
@@ -285,6 +293,9 @@
   const fmtParts = new Intl.DateTimeFormat('en-GB', { timeZone: KD.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   // "Now" is always Glasgow time, whatever the device thinks.
   function lon() { const p = {}; fmtParts.formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute, hm: `${p.hour}:${p.minute}` }; }
+  // GitHub Pages dates every release, so the version needs no number of its own.
+  const released = Date.parse(document.lastModified);
+  const VERSION = 'Version of ' + new Date(released).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: KD.tz });
   const niceDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   // Screens change at once inside change(); motion/screens.js then plays the move, and may be missing.
   const change = window.KDMotion?.change || (fn => fn());
@@ -817,7 +828,7 @@
         ${knownFormOrigin() ? `<p>Wellbeing forms go to ${esc(knownFormOrigin())}</p>` : '<label>Private Mac form address (for wellbeing forms)<input name="mac_form" type="url" placeholder="https://…ts.net/kd/screen"></label>'}
         <p class="msg" role="alert" data-venue-error hidden></p>
         <button class="b-ghost" type="submit">Add venue</button></form>
-      <div class="box"><div class="line"><span>Signed in <small id="who"></small></span><button class="b-small" id="b-out">Sign out</button></div></div>`;
+      <div class="box"><div class="line"><span>Signed in</span><button class="b-small" id="b-out">Sign out</button></div><p class="version">${VERSION}</p></div>`;
     $('b-out').onclick = async () => { await DB.signOut(); location.reload(); };
     if (openedVenue) {
       const summary = $('setup-body').querySelector('details[open] > summary');
@@ -933,16 +944,27 @@
     try { await DB.signIn($('li-email').value.trim(), $('li-pass').value); $('li-pass').value = ''; $('li-msg').textContent = ''; await checkSession(); await poll(true); openLinkedVenue(); }
     catch (err) { $('li-msg').textContent = /Invalid login/i.test(err.message || '') ? 'Wrong email or password.' : /Failed to fetch|NetworkError|Load failed/i.test(err.message || '') ? 'No connection. Check the Wi-Fi and try again.' : 'Could not sign in: ' + (err.message || 'check the connection'); }
     finally { $('li-go').disabled = false; } };
+  // An app on the Home Screen can stay open in the background for days. When it comes back and a newer version is online, it
+  // loads that one, unless someone is in the chair, a change is not saved yet, or something is open or typed.
+  async function freshen() {
+    try {
+      const online = Date.parse((await fetch('app.html', { method: 'HEAD', cache: 'no-cache' })).headers.get('last-modified'));
+      const busy = queue().now || saving || outbox.length || noDayEdited === lon().day || document.querySelector('.layer.show, dialog[open]:not(#promo)');
+      if (online > released && !busy) location.reload();
+    } catch (_) {}
+  }
   async function keepAwake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (_) {} }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       keepAwake();
+      freshen();
       if (!window.initIdlePromo) poll(true);
     }
   });
   if (!window.initIdlePromo) window.addEventListener('online', () => poll(true));
 
   (async () => {
+    $('nd-version').textContent = VERSION;
     keepAwake();
     if (cache.today === lon().day && cache.days) { S.venues = cache.venues; S.days = cache.days; S.dayId = cache.dayId; S.slots = cache.slots || []; outbox.forEach(o => applyLocal(o.id, o.patch)); }
     render();
