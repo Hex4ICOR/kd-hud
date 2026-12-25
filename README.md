@@ -95,8 +95,12 @@ How it stays live:
   stays away until the taster tables exist.
 - **Email me each booking**, in the same box, makes a small script (`taster-mail.gs`) for Kenn's own Google account. Every
   15 minutes it looks for new visits, sends Kenn an email for each one, and puts the trip in Kenn's calendar. A cancelled
-  visit leaves the calendar, and so does any visit after two years. The script carries a key that can only read the coming
-  visits. The database keeps that key's fingerprint, not the key, and a new script ends the old one's access.
+  visit leaves the calendar, and so does any visit after two years.
+- **Busy times:** the same script says when Kenn's Google Calendar shows Busy in the hours when a taster could be. The page
+  then offers no trip that touches those times, there and back included. The main calendar counts, and any other with
+  "conflict" or "busy" in its name. Free entries and declined invitations do not. Set-up lists what is kept clear.
+- That script carries a key. The key can only read the coming visits and send those busy times. The database keeps its
+  fingerprint, not the key, and a new script ends the old one's access.
 - With no session set for today the board offers "Start today's session" (venue, from, until).
 - **The version** is the date and time a release went online. It stands under that first screen and at the
   foot of Set-up. An app that comes back from the background looks for a newer one and loads it, unless
@@ -111,14 +115,16 @@ What is and is not stored:
   content.
 - With a free taster: company, address, postcode, and one person's name, work email and, if they give it,
   phone. Never who will be treated, and nothing about health. Deleted two years after the visit, here and in the calendar.
+- From Kenn's calendar: from when until when Kenn is busy, four weeks ahead, on the days and hours of the tasters only
+  (`taster_busy`). Never with what or with whom. Every look replaces the whole list.
 - On its own: an email address, only from someone who ticks "Email me news and offers" on the venue
   page or the taster page. See "The email offer" below.
 - The tables are closed to everyone except the signed-in owner (row level security through
   `is_app_owner()`). The public pages can only call five functions on them: `sess_venues_public` (the
   ticked venues: names, days and how many times are free), `sess_public` (one venue's times taken and
   chair status, never initials), `sess_public_join` (add initials to a free time on an open day),
-  `taster_public` (the free times for a postcode) and `taster_book` (book one of them). A sixth, `taster_feed`, answers
-  only the key in Kenn's script.
+  `taster_public` (the free times for a postcode) and `taster_book` (book one of them). Two more, `taster_feed`
+  and `taster_busy_times`, answer only the key in Kenn's script.
 - The wellbeing form is still the Mac form in a frame (the venue's "Wellbeing form address"),
   with the same three words as above. "Paid" is set by Kenn's press-and-hold after seeing the
   customer's confirmation; the QR code is the venue's Stripe payment link.
