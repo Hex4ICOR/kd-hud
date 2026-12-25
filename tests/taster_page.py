@@ -119,6 +119,21 @@ class TasterPage(Taster):
         expect(self.page.locator("#book-h")).to_have_text("Every Monday and Friday is taken")
         expect(self.page.locator("#days")).to_be_hidden()
 
+    def test_every_step_is_tidy_on_every_width(self):
+        self.open(reduced_motion="reduce")
+        self.page.fill("#pc", "IV1 1AA")
+        self.page.click("#pc-go")
+        expect(self.page.locator("#pc-msg")).to_contain_text("too far")
+        self.assert_tidy("an office too far away")
+        self.times("FK8 1AA")
+        self.assert_tidy("the times")
+        self.page.click(TIME)
+        self.assert_tidy("the details")
+        self.details(company="Fictional Company Limited", address="Sample House, 123 Example Street")
+        self.page.click("#ask-go")
+        expect(self.page.locator("#booked")).to_be_visible()
+        self.assert_tidy("the visit")
+
     def test_a_missing_detail_is_named_and_nothing_is_sent(self):
         self.open()
         self.times()

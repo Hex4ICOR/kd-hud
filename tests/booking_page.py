@@ -25,6 +25,23 @@ VENUES = {"today": "2026-12-09", "now": "12:00:00", "venues": [
     for slug, name, day in (("north", "Fictional <North>", "2026-12-09"), ("south", "Fictional South", "2027-01-07"), ("east", "Fictional East", None))]}
 TIME = "#slots [data-t='13:20']"
 MIDDLE = "el => { const r = el.getBoundingClientRect(); return [r.left, r.top + r.height / 2]; }"
+# What looks untidy: anything that sticks out of the panel it is on, buttons whose words need a second line, and hours or dates
+# that a line's end cuts in two. The row of days may run on, because it scrolls.
+LOOSE = """() => { const bad = new Set(), css = e => getComputedStyle(e), n = parseFloat, say = (e, what) => bad.add(what + ': ' + e.innerText.trim().slice(0, 40));
+  const painted = e => e === document.body || css(e).backgroundColor !== 'rgba(0, 0, 0, 0)' || n(css(e).borderLeftWidth) > 0;
+  const under = e => painted(e) ? e : under(e.parentElement);
+  const fit = (r, p, e) => { const b = p.getBoundingClientRect(), s = css(p);
+    if (r.left < b.left + n(s.paddingLeft) + n(s.borderLeftWidth) - .6 || r.right > b.right - n(s.paddingRight) - n(s.borderRightWidth) + .6) say(e, 'sticks out'); };
+  const lines = r => new Set([...r.getClientRects()].map(x => Math.round(x.top))).size;
+  document.querySelectorAll('main *').forEach(e => { if (e.getClientRects().length && painted(e) && !e.closest('#days')) fit(e.getBoundingClientRect(), under(e.parentElement), e); });
+  const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (words.nextNode()) { const t = words.currentNode, e = t.parentElement, r = document.createRange(); r.selectNodeContents(t);
+    if (!t.data.trim() || !e.getClientRects().length) continue;
+    if (!e.closest('#days')) [...r.getClientRects()].forEach(x => fit(x, under(e), e));
+    if (e.closest('button, a.go') && lines(r) > 1) say(e, 'needs two lines');
+    for (const m of t.data.matchAll(/\\d\\d:\\d\\d( to |\\u00a0to\\u00a0|–)\\d\\d:\\d\\d|\\d+\\s(January|December|minutes?)/g)) { r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); if (lines(r) > 1) say(e, 'cut in two, ' + m[0]); } }
+  return [...bad]; }"""
+WIDTHS = (320, 344, 360, 375, 390, 430, 600, 768, 1024)
 # Three people already wait on the iPad, so its board is full and only the list has room for a fourth.
 QUEUE = "fixture.slots = ['13:00', '13:20', '13:40'].map((t, i) => ({ id: 'q' + i, day_id: 'north-day', slot_time: t, status: 'waiting', initials: 'Q' + i }));"
 
@@ -61,8 +78,8 @@ class Booking(motion.Moves):
         if what == "sess_venues_public":
             return route.fulfill(json=self.venues) if self.venues else route.fulfill(status=500)
         if what == "sess_public":
-            name = next((v["name"] for v in VENUES["venues"] if v["slug"] == body["p_slug"]), None)
-            return route.fulfill(json={**self.list, "venue": {**VENUE, "name": name}} if name else {"found": False})
+            name = next((v["name"] for v in (self.venues or VENUES)["venues"] if v["slug"] == body["p_slug"]), None)
+            return route.fulfill(json={**self.list, "venue": {**self.list["venue"], "name": name}} if name else {"found": False})
         self.sent.append((what, body))
         if what == "sess_public_join":
             return route.fulfill(json={"day": body["p_day"], "time": body["p_time"], **self.answer})
@@ -85,6 +102,11 @@ class Booking(motion.Moves):
         if email is not None:
             self.page.check("#mail-on")
             self.page.fill("#mail", email)
+
+    def assert_tidy(self, step):
+        for width in WIDTHS:
+            self.page.set_viewport_size({"width": width, "height": 700})
+            self.assertEqual(self.page.evaluate(LOOSE), [], f"{step}, {width} points wide")
 
     def press_from(self, start, tap, lands):
         """Press something, and check that the time sets off from where it was."""
@@ -224,7 +246,8 @@ class PickingAVenue(Booking):
     def test_a_venue_opens_into_its_page_and_goes_back_into_the_list(self):
         self.open()
         expect(self.page.locator("#h")).to_have_text("Pick your venue")
-        self.assertEqual(self.page.locator(".place .when").all_text_contents(), ["Here today until 14:00", "Thursday 7 January, 10:00 to 14:00", "No days open yet"])
+        for venue, says in zip(self.page.locator(".place .when").all(), ("Here today until 14:00", "Thursday 7 January, 10:00 to 14:00", "No days open yet"), strict=True):
+            expect(venue).to_have_text(says)
         card = f".place{self.SOUTH} b"
         for leave in ("document.querySelector('#b-where').click()", "history.back()"):
             self.assert_travels(card, f"document.querySelector(\"{self.SOUTH}\").click()", self.NAME)
@@ -316,6 +339,32 @@ class PickingAVenue(Booking):
                 expect(self.page.locator("#slots")).to_be_visible()
                 self.page.click("#b-where")
                 expect(self.page.locator(".place")).to_have_count(3)
+
+
+    def test_every_step_is_tidy_on_every_width(self):
+        for venue, name in zip(self.venues["venues"], ("Spaces, West George Street", "Fictional Training Academy", "Fictional Conference Centre")):
+            venue["name"] = name
+        self.list["venue"]["where"] = "Look for the KnuckleDown chair and banner."
+        self.open(reduced_motion="reduce")
+        self.assert_tidy("the venues")
+        self.page.click("[data-v='north']")
+        self.page.locator(TIME).wait_for()
+        self.assert_tidy("the times, with someone in the chair")
+        self.page.click(TIME)
+        self.assert_tidy("the question")
+        self.page.check("#mail-on")
+        self.page.click("details summary")
+        self.assert_tidy("the email offer")
+        self.page.fill("#mail", "zz@example.com")
+        self.page.fill("#ini", "wmw")
+        self.page.click("#ask-go")
+        expect(self.page.locator("#bk-news")).to_contain_text("News and offers will go to")
+        self.assert_tidy("on the list")
+        self.list["day"], self.list["days"] = LATER, [LATER]
+        self.page.click("#b-where")
+        self.page.click("[data-v='south']")
+        self.page.locator(TIME).wait_for()
+        self.assert_tidy("the times of a later day")
 
 
 class OnTheWebsite(motion.Moves):
