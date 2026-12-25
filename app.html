@@ -718,16 +718,20 @@
   };
   let noDayEdited = '';
   $('noday').addEventListener('input', () => { noDayEdited = lon().day; });
+  // Whose logo the idle poster may show: a venue sees its own, never another venue's.
+  const promoLogo = v => DEMO ? 'all' : /\bspaces\b/i.test(v?.name) ? 'spaces' : /\bsocial hub\b|\bjim\b/i.test(v?.name) ? 'jim' : 'knuckledown';
   const promo = window.initIdlePromo?.({
     getPoster() {
       const d = day(), v = venue(), L = lon();
       if (!S.signedIn || S.today !== L.day || !S.lastOk || Date.now() - S.lastOk >= STALE_MS
           || S.err || promoConfirmed !== promoRefresh || saving || outbox.length || queue().now) return null;
-      if (!d && !S.dayId) return { key: 'no-day',
+      // On a day without a session the poster is for the next one.
+      const logo = promoLogo(v || venueOf(S.days.filter(x => x.day >= L.day).sort((a, b) => a.day < b.day ? -1 : 1)[0]));
+      if (!d && !S.dayId) return { key: 'no-day:' + logo, logo,
         auto: noDayEdited !== L.day && !$('noday').contains(document.activeElement) };
       if (!d || !v || d.day !== L.day) return null;
       const minutes = Number.isInteger(v.session_min) && v.session_min > 0 ? v.session_min : null;
-      return { key: d.id + ':' + v.id, minutes };
+      return { key: d.id + ':' + v.id, logo, minutes };
     },
     requireRefresh() {
       promoRefresh++;

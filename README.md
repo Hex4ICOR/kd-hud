@@ -57,9 +57,11 @@ and stays as the fallback.
 ### Idle promo
 
 Open `app.html?demo=1&promo=1` to preview the poster immediately with an empty
-demo chair. The poster plays eight clips of
-80 seconds: four climbs on the turning Spaces logo and four gym workouts on the JIM logo, taking turns. Each opening
-starts with the next one. The list is `CLIMBS` in `promo/traverse-poster.js`, one `promo/climb-<logo>-<route>.svg` each. After returning to the
+demo chair. The poster shows the logo of
+the venue you are at: four climbs on the turning Spaces logo at Spaces, four gym workouts on the JIM logo at The Social
+Hub, and the KnuckleDown climber anywhere else. A day without a session uses the next session's venue, and the demo
+plays all eight. Each clip lasts 80 seconds and each opening starts with the next one. The clips are `SETS` in
+`promo/traverse-poster.js`, and `promoLogo` in `app.html` picks the set from the venue's name. After returning to the
 board, use **Show promo** or leave it idle for a minute. Tap the poster, choose
 **Back to board**, or press Escape to return. The animation has a pause button
 and defaults to the still when the device requests reduced motion.

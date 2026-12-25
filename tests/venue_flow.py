@@ -28,6 +28,7 @@ class VenueFlow(UICase):
             name = urlsplit(route.request.url).path.removeprefix("/kd-hud/")
             if name in ("app.html", "sessions-config.js", "vendor/qrcode.js", "vendor/supabase.js",
                         "promo/traverse-poster.css", "promo/traverse-poster.js", "promo/kd-lockup.svg",
+                        "promo/climber-traverse.svg", "promo/climber-traverse-still.svg",
                         *(f"promo/climb-{logo}-{part}.svg" for logo in ("spaces", "jim") for part in (1, 2, 3, 4, "still")), "motion/screens.css", "motion/stage.js", "motion/screens.js",
                         *(f"promo/Montserrat-{w}.woff2" for w in (400, 500, 600, 800))):
                 typ = mimetypes.guess_type(name)[0]
