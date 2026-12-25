@@ -71,6 +71,7 @@ def main():
                 data = b"window.KD = {tz:'Europe/London'};"
             elif req.path in ("/vendor/qrcode.js", "/vendor/supabase.js", "/promo/traverse-poster.css",
                               "/promo/traverse-poster.js", "/promo/kd-lockup.svg",
+                              "/promo/climber-traverse.svg", "/promo/climber-traverse-still.svg",
                               *(f"/promo/climb-{logo}-{part}.svg" for logo in ("spaces", "jim") for part in (1, 2, 3, 4, "still")),
                               "/motion/screens.css", "/motion/stage.js", "/motion/screens.js",
                               *(f"/promo/Montserrat-{w}.woff2" for w in (400, 500, 600, 800))):
@@ -82,7 +83,7 @@ def main():
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
             # The poster embeds the climbs as same-origin SVGs so their animation clocks can pause.
-            if req.path.startswith("/promo/climb-"):
+            if req.path.startswith("/promo/climb"):
                 self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'")
             else:
                 self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; frame-src " + form_origin)

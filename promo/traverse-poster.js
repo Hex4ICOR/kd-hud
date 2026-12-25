@@ -1,6 +1,6 @@
 // Sessions owns eligibility. The dialog only receives a board key and the configured treatment duration.
 /**
- * @param {{getPoster: () => {key: string, auto?: boolean, minutes?: number | null} | null,
+ * @param {{getPoster: () => {key: string, auto?: boolean, logo?: string, minutes?: number | null} | null,
  *   requireRefresh: () => void}} options
  */
 window.initIdlePromo = function ({ getPoster, requireRefresh }) {
@@ -12,36 +12,45 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   const minutes = document.getElementById('promo-minutes');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const IDLE_MS = 60_000;
-  // Eight 80-second climbs, one file each. Every opening starts with the next one, and they follow on from there.
-  // Each file starts with the logo upright and the climber hanging under it, which is also how it ends.
-  const CLIMBS = [1, 2, 3, 4].flatMap(route => [['spaces', 'Spaces', route], ['jim', 'JIM', route]]);
+  // 80-second clips, one file each. A venue shows only its own logo, and anywhere else shows KnuckleDown's.
+  // Every opening starts with the next clip, and they follow on from there. Each file ends on the pose it starts with.
+  const routes = (slug, label) => [1, 2, 3, 4].map(n => ({ file: `climb-${slug}-${n}.svg`, still: `climb-${slug}-still.svg`, label }));
+  const spaces = routes('spaces', 'Spaces logo turning, with a climber on it');
+  const jim = routes('jim', 'Stick figure working out on the JIM logo');
+  const SETS = {
+    spaces, jim, all: spaces.flatMap((clip, i) => [clip, jim[i]]),
+    knuckledown: [{ file: 'climber-traverse.svg', still: 'climber-traverse-still.svg',
+      label: 'KnuckleDown logo with a climber traversing its underside' }],
+  };
   const CLIMB_S = 80, TURN_KEY = 'kd-promo-climb';
-  let climb = 0;
-  // The logo in the picture is the venue's, so KnuckleDown signs the poster itself.
+  let clips = SETS.knuckledown, turn = 0, climb = 0;
+  // When the logo in the picture is the venue's, KnuckleDown signs the poster itself.
   const mark = Object.assign(new Image(), { id: 'promo-mark', src: 'promo/kd-lockup.svg', alt: 'KnuckleDown' });
   document.getElementById('promo-footer').prepend(mark);
-  try { climb = (Number.parseInt(localStorage.getItem(TURN_KEY), 10) || 0) % CLIMBS.length; } catch (_) {}
+  try { turn = Math.max(0, Number.parseInt(localStorage.getItem(TURN_KEY), 10) || 0); } catch (_) {}
   let lastInput = performance.now(), available = false, openedFor = null;
   let paused = false, pageAway = false;
 
   function activity() { lastInput = performance.now(); }
 
-  const after = (index, by = 1) => (index + by) % CLIMBS.length;
+  const after = (index, by = 1) => (index + by) % clips.length;
   const clock = clip => { const svg = clip?.contentDocument?.documentElement; return svg?.localName === 'svg' ? svg : null; };
   const showing = () => art.querySelector('#promo-climber');
   const waiting = () => art.querySelector('.promo-next');
 
   function announce(index) {
     climb = index;
-    art.setAttribute('aria-label', `${CLIMBS[index][1]} logo turning, with a climber on it`);
-    try { localStorage.setItem(TURN_KEY, after(index)); } catch (_) {}
+    art.setAttribute('aria-label', clips[index].label);
+    if (clips.length === 1) return;
+    turn = after(index);
+    try { localStorage.setItem(TURN_KEY, turn); } catch (_) {}
   }
 
   // The next climb loads out of sight, stopped at its first pose. One that fails is passed over.
   function load(index, tries = 1) {
-    const [slug, , route] = CLIMBS[index], clip = document.createElement('object');
+    const clip = document.createElement('object');
     clip.type = 'image/svg+xml';
-    clip.data = `promo/climb-${slug}-${route}.svg`;
+    clip.data = `promo/${clips[index].file}`;
     clip.tabIndex = -1;
     clip.dataset.climb = index;
     clip.setAttribute('aria-hidden', 'true');
@@ -49,7 +58,7 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
     clip.addEventListener('error', () => {
       if (!clip.isConnected) return;
       const current = clip === showing();
-      if (tries >= CLIMBS.length) return;
+      if (tries >= clips.length) return;
       const next = load(after(index), tries + 1);
       if (current) { next.id = 'promo-climber'; announce(after(index)); } else next.className = 'promo-next';
       clip.replaceWith(next);
@@ -62,7 +71,7 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
     const svg = clock(showing());
     if (!svg) return;
     paused ? svg.pauseAnimations() : svg.unpauseAnimations();
-    if (!waiting()) {
+    if (!waiting() && clips.length > 1) {
       const next = load(after(climb));
       next.className = 'promo-next';
       art.append(next);
@@ -88,7 +97,7 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
       if (art.firstElementChild?.id === 'promo-still') return;
       const still = new Image();
       still.id = 'promo-still';
-      still.src = `promo/climb-${CLIMBS[climb][0]}-still.svg`;
+      still.src = `promo/${clips[climb].still}`;
       still.alt = '';
       art.replaceChildren(still);
       announce(climb);
@@ -114,7 +123,6 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
     if (!panel.open) return;
     panel.close();
     art.replaceChildren();
-    climb = after(climb);
     activity();
     if (!show.hidden) show.focus({ preventScroll: true });
   }
@@ -135,6 +143,9 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
       minutes.hidden = !duration;
       if (panel.open) return;
       openedFor = view.key;
+      clips = SETS[view.logo] || SETS.knuckledown;
+      climb = turn % clips.length;
+      mark.hidden = clips === SETS.knuckledown;
       paintMotion();
       panel.showModal();
     }
