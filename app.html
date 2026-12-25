@@ -134,8 +134,10 @@
   /* kiosk: what the client sees */
   #kiosk { z-index: 20; }
   .k-mid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: center; justify-items: center; text-align: center; overflow: auto; }
+  .k-mid, #noday { align-content: safe center; }      /* too tall for a small screen: it starts at the top and scrolls */
   .k-big { font-weight: 900; font-size: clamp(26px, 5vw, 48px); line-height: 1.1; text-wrap: balance; }
   .k-sub { color: var(--muted); font-size: clamp(15px, 2.4vw, 22px); max-width: 32em; }
+  .k-mid .actions { justify-content: center; }
   .k-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; width: 100%; max-width: 760px; }
   .k-slot { border-radius: 14px; padding: 16px 0; font-weight: 800; font-size: clamp(20px, 3.2vw, 28px); font-variant-numeric: tabular-nums; background: var(--panel); color: var(--ink); }
   .k-slot small { display: block; font-size: .5em; font-weight: 700; color: var(--muted); }
@@ -170,8 +172,24 @@
   #login { z-index: 50; align-items: center; justify-content: center; }
   #login .box { width: min(420px, 100%); }
   .msg { color: var(--warn); font-weight: 700; min-height: 1.3em; font-size: 14px; }
+  form.line { align-items: end; } form.line .b-small { min-height: 48px; }          /* the button stands level with its field */
   .demo-tag { color: var(--warn); font-weight: 800; }
   .version { color: var(--muted); font-size: 13px; }
+
+  /* A phone, or a narrow half of the iPad's screen: small buttons stand two by two, times and initials share their left edges, and no button breaks its words. */
+  @media (max-width: 599px) {
+    button { text-wrap: balance; } .b-small, .actions button { white-space: nowrap; } .b-small { flex: none; }
+    #session .actions { flex-wrap: nowrap; } #session .actions button { font-size: 15px; } #session .actions button, dialog .actions button { padding-inline: 12px; }
+    footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .foot-left { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; } .foot-left button { min-height: 44px; } #b-promo { grid-column: 1 / -1; }
+    .card { display: grid; grid-template-columns: minmax(max(58px, 13.2vw), auto) minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 2px 12px; padding: 6px 18px; }
+    .label { grid-column: 1 / 3; } .next .who { font-size: clamp(26px, 9vw, 96px); } .tick { grid-area: 1 / 3 / 3; align-self: center; } .time:empty { display: none; } .time:empty + .who { grid-column: 1 / 3; }
+    .s-who { gap: 12px; font-size: 15px; white-space: nowrap; } .s-next .tick { flex: 1 1 100%; text-align: left; }
+    #dlg, #add { width: calc(100vw - 24px); max-width: none; padding: 18px; } dialog .actions .b-ghost { flex: 1 1 auto; }
+    #list .top { flex-wrap: nowrap; } #list h1 { text-wrap: balance; }
+    .row { gap: 8px; min-height: 56px; padding: 10px 14px; } .row .t { min-width: 2.9em; } .row .w { min-width: 3.4em; }
+    .row .s { line-height: 1.3; white-space: nowrap; } .row .s span { display: block; } .row .s i { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -628,13 +646,13 @@
   // ---- the whole day ----------------------------------------------------------
   function renderList() {
     const d = day(), v = venue(); if (!d || !v) { setHTML($('list-rows'), '<p class="k-sub">No session today.</p>'); return; }
-    $('list-title').textContent = `${v.name} · ${niceDay(d.day)}`;
+    $('list-title').textContent = `${v.name}\u00a0· ${niceDay(d.day).replace(/ /g, '\u00a0')}`;
     const L = lon(), by = {}; live().forEach(s => by[T(s.slot_time)] = s);
     const times = [...new Set(slotTimes(d, v).concat(Object.keys(by)))].sort();
     setHTML($('list-rows'), times.map(t => { const s = by[t], past = d.day === L.day && toMin(t) + v.session_min < L.min;
       if (!s) return `<div class="row free${past ? ' past' : ''}" data-free="${t}"><span class="t">${t}</span><span>free</span><span class="s">tap to add</span></div>`;
       const st = { waiting: 'waiting', now: 'in the chair', done: 'done', noshow: 'no-show' }[s.status];
-      return `<div class="row is-${s.status}" data-id="${esc(s.id)}"><span class="t">${t}</span><span class="w">${esc(s.initials)}</span><span>${st}</span><span class="s">${s.screened ? '✓ screened' : 'not screened'}${v.price_pence > 0 ? (s.paid ? ' · ✓ paid' : ' · not paid') : ''}</span></div>`; }).join(''));
+      return `<div class="row is-${s.status}" data-id="${esc(s.id)}"><span class="t">${t}</span><span class="w">${esc(s.initials)}</span><span>${st}</span><span class="s"><span>${s.screened ? '✓ screened' : 'not screened'}</span>${v.price_pence > 0 ? `<i> · </i><span>${s.paid ? '✓ paid' : 'not paid'}</span>` : ''}</span></div>`; }).join(''));
   }
   $('list-rows').onclick = e => { const r = e.target.closest('.row'); if (!r) return; if (r.dataset.free) askAdd(r.dataset.free); else person(S.slots.find(s => s.id === r.dataset.id)); };
   $('b-list').onclick = () => change(() => { renderList(); $('list').classList.add('show'); });

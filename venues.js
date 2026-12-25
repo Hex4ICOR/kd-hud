@@ -19,7 +19,9 @@ window.KDVenues = (() => {
   const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   const hm = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const niceDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  // "7 January" and "10:00 to 14:00" stay on one line, so they have spaces that do not break.
+  const niceDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/ (?=\D+$)/, '\u00a0');
+  const hours = d => `${d.start} to ${d.end}`.replace(/ /g, '\u00a0');
   // The date and time in Glasgow, whatever the visitor's own clock says.
   const lon = () => { const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: KD.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { today: `${p.year}-${p.month}-${p.day}`, now: `${p.hour}:${p.minute}:00` }; };
@@ -72,11 +74,11 @@ window.KDVenues = (() => {
   // One venue as a panel. The name carries data-fly, so it can travel to the heading of the page it opens.
   function card(v, list, href) {
     const d = v.days[0], here = d && d.day === list.today && toMin(list.now) >= toMin(d.start), price = pounds(v.price_pence);
-    const when = !d ? 'No days open yet' : here ? `Here today until ${d.end}` : `${d.day === list.today ? 'Today' : niceDay(d.day)}, ${d.start} to ${d.end}`;
+    const when = !d ? 'No days open yet' : here ? `Here today until ${d.end}` : `${d.day === list.today ? 'Today' : niceDay(d.day)}, ${hours(d)}`;
     const full = d && !d.open, next = full && v.days.find(x => x.open);
     const more = !d ? '' : [here && !d.busy && d.open ? 'The chair is free right now' : '', next ? `Full that day. Next free time: ${niceDay(next.day)}` : full ? 'Every time is taken' : `${d.open} time${d.open === 1 ? '' : 's'} open`, price].filter(Boolean).join(' · ');
     const inside = `<b data-fly="v ${esc(v.slug)}">${esc(v.name)}</b><span class="when">${here ? '<i class="dot"></i>' : ''}<span>${esc(when)}</span></span>${more ? `<span class="more">${esc(more)}</span>` : ''}`;
     return d ? `<a class="place${here ? ' here' : ''}" data-v="${esc(v.slug)}" href="${esc(href)}">${inside}</a>` : `<div class="place none">${inside}</div>`;
   }
-  return { rpc, signUp, save, calendar, live, sample, card, times, toMin, hm, esc, niceDay, lon, postcode, pounds };
+  return { rpc, signUp, save, calendar, live, sample, card, times, toMin, hm, esc, niceDay, hours, lon, postcode, pounds };
 })();

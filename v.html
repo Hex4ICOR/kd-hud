@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-180.png">
 <link rel="preload" href="fonts/Montserrat-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="look.css?v=33f1a122">
-<link rel="stylesheet" href="book.css?v=c738d2f9">
+<link rel="stylesheet" href="look.css?v=8f8110bf">
+<link rel="stylesheet" href="book.css?v=c56e98f2">
 <link rel="stylesheet" href="motion/screens.css?v=44944325">
 <title>KnuckleDown · Book a chair massage</title>
 <meta property="og:title" content="KnuckleDown · Book a chair massage">
@@ -42,9 +42,9 @@
       <svg class="k-tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" pathLength="1" transform="rotate(-90 32 32)"/><path d="M19 33l9 9 17-19" pathLength="1"/></svg>
     </div>
     <ol>
-      <li>Head to the chair about 5 minutes before your time.</li>
+      <li>Head to the chair about 5&nbsp;minutes before your time.</li>
       <li>Kenn does a quick wellbeing form with you on his iPad.</li>
-      <li>Sit down for your 15 minutes.</li>
+      <li>Sit down for your 15&nbsp;minutes.</li>
     </ol>
     <a class="go pay" id="bk-pay" href="#" target="_blank" rel="noopener" hidden></a>
     <p class="or" id="bk-or"></p>
@@ -85,12 +85,12 @@
 </main>
 
 <script src="sessions-config.js?v=675b27f8"></script>
-<script src="venues.js?v=8615d3a2"></script>
+<script src="venues.js?v=94b50830"></script>
 <script src="motion/stage.js?v=86b996d3"></script>
 <script src="motion/booking.js?v=0d401f88"></script>
 <script>
 (() => {
-  const { live, sample, card, times, toMin, esc, niceDay, pounds, signUp, calendar } = window.KDVenues;
+  const { live, sample, card, times, toMin, esc, niceDay, hours, pounds, signUp, calendar } = window.KDVenues;
   const $ = id => document.getElementById(id);
   const DEMO = new URLSearchParams(location.search).get('demo') === '1', db = DEMO ? sample() : live;
   const named = () => (new URLSearchParams(location.search).get('v') || '').toLowerCase();
@@ -123,7 +123,7 @@
     if (!slug) {
       if (!V) return;
       document.title = 'KnuckleDown · Book a chair massage';
-      setHTML($('blurb'), 'A 15-minute seated acupressure massage. Fully clothed, no oils, no changing.');
+      setHTML($('blurb'), 'A 15-minute seated acupressure massage. Fully clothed, no\u00a0oils, no\u00a0changing.');
       setHTML($('places'), V.venues.map(v => card(v, V, link(v.slug))).join(''));
       return say('where', 'Pick your venue', V.venues.length ? '' : 'No venues are open for booking just now. Check back soon.');
     }
@@ -149,9 +149,9 @@
     $('live').hidden = !nd;
     if (nd) {
       const started = nextToday && nowMin >= toMin(nd.start), m = Math.ceil(nd.chair_free_in_sec / 60);
-      const [mood, line, more] = nextToday && nd.chair_busy ? ['busy', 'Someone is in the chair now', `${m > 0 ? `Done in about ${m} minute${m === 1 ? '' : 's'}` : 'Just finishing'}${nd.waiting ? ` · ${nd.waiting} waiting` : ''}`]
+      const [mood, line, more] = nextToday && nd.chair_busy ? ['busy', 'Someone is in the chair now', `${m > 0 ? `Done in about ${m}\u00a0minute${m === 1 ? '' : 's'}` : 'Just finishing'}${nd.waiting ? ` · ${nd.waiting}\u00a0waiting` : ''}`]
         : started ? ['free', ...(nd.waiting ? ['Between sessions', `${nd.waiting} booked and waiting`] : ['The chair is free right now', 'Come over, or pick a time below'])]
-        : ['', ...(nextToday ? [`Today from ${nd.start} to ${nd.end}`, 'Pick a time below'] : [`Next session: ${niceDay(nd.day)}`, `${nd.start} to ${nd.end}`])];
+        : ['', ...(nextToday ? [`Today from ${hours(nd)}`, 'Pick a time below'] : [`Next session: ${niceDay(nd.day)}`, hours(nd)])];
       $('live').className = 'live ' + mood; setHTML($('live-text'), `${line}<small>${more}</small>`);
     }
 
@@ -176,7 +176,7 @@
 
     // the question, and then "You're in"
     $('ask').hidden = !pick;
-    if (pick) { setHTML($('ask-q'), `${flyTime(pick.day, pick.time)}<span>. Your initials?</span>`); $('ask-p').textContent = `${dayName(pick.day)} at ${v.name}. Initials are all we need to hold your time.`; }
+    if (pick) { setHTML($('ask-q'), `${flyTime(pick.day, pick.time)}<span>. Your\u00a0initials?</span>`); $('ask-p').textContent = `${dayName(pick.day)} at ${v.name}. Initials are all we need to hold your time.`; }
     $('booked').hidden = !mine;
     if (mine) {
       $('bk-tag').textContent = mine.ini ? `${mine.ini} · on the list` : 'On the list';
@@ -192,7 +192,7 @@
 
     const later = (D.upcoming || []).filter(u => !list.some(x => x.day === u.day));
     $('later').hidden = !later.length;
-    setHTML($('later-list'), later.map(u => `<li><b>${niceDay(u.day)}</b> ${u.start} to ${u.end}</li>`).join(''));
+    setHTML($('later-list'), later.map(u => `<li><b>${niceDay(u.day)}</b> ${hours(u)}</li>`).join(''));
     if (!list.length && !later.length) $('state').textContent = 'No session days are set just now. Check back soon.';
   }
 

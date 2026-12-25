@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="icon-180.png">
 <link rel="preload" href="fonts/Montserrat-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="look.css?v=33f1a122">
-<link rel="stylesheet" href="book.css?v=c738d2f9">
+<link rel="stylesheet" href="look.css?v=8f8110bf">
+<link rel="stylesheet" href="book.css?v=c56e98f2">
 <link rel="stylesheet" href="motion/screens.css?v=44944325">
 <title>KnuckleDown · Book a free taster</title>
 <meta property="og:title" content="KnuckleDown · Book a free taster">
@@ -33,9 +33,9 @@
   .typed { display: grid; } .typed > * { grid-area: 1 / 1; } .typed input::placeholder { color: var(--done); opacity: 1; }
   .typed span { place-self: center; font-size: 34px; font-weight: 900; pointer-events: none; }
   .typed:focus-within span { visibility: hidden; } .typed:not(:focus-within) input { color: transparent; }
-  .site { display: grid; gap: 2px; } .site b { justify-self: start; font-size: 26px; font-weight: 900; line-height: 1.2; } .site span { color: var(--muted); font-weight: 600; }
+  .site { display: grid; gap: 2px; } .site b { justify-self: start; font-size: 26px; font-weight: 900; line-height: 1.2; } .site span { color: var(--muted); font-weight: 600; text-wrap: balance; }
   .extra { background: var(--next); color: var(--next-ink); border-radius: 12px; padding: 12px 14px; font-size: 15px; font-weight: 600; }
-  .whole { white-space: nowrap; }
+  .whole { display: inline-block; }
 </style>
 </head>
 <body>
@@ -49,7 +49,7 @@
     <ol>
       <li>We email you to confirm.</li>
       <li>You keep a quiet corner free. We bring the chair and set it up.</li>
-      <li>Two people each do a quick wellbeing form, then sit down for 15 minutes.</li>
+      <li>Two people each do a quick wellbeing form, then sit down for 15&nbsp;minutes.</li>
     </ol>
     <p class="extra" id="bk-extra">Your office is outside the SPT area. We email you the travel supplement to agree before we set off.</p>
     <button class="ghost" id="bk-ics" type="button">Add to calendar</button>
@@ -58,8 +58,8 @@
     <button class="ghost" id="bk-more" type="button">Book for another office</button>
   </section>
   <h1 id="h">Book a free taster</h1>
-  <p id="blurb">Seated acupressure for two of your team, at your own office. Fully clothed, no oils, and we bring the chair.</p>
-  <div class="facts" id="facts"><span class="fact">Free</span><span class="fact">2 people, 15 minutes each</span><span class="fact">Mondays and Fridays, 10:00 to 14:00</span></div>
+  <p id="blurb">Seated acupressure for two of your team, at your own office. Fully clothed, no&nbsp;oils, and we bring the chair.</p>
+  <div class="facts" id="facts"><span class="fact">Free</span><span class="fact">2 people, 15 minutes each</span><span class="fact">Mondays and Fridays, 10:00&nbsp;to&nbsp;14:00</span></div>
   <form class="box" id="office" novalidate>
     <label for="pc"><h2>Your office postcode</h2></label>
     <div class="typed"><input class="field ini code" id="pc" maxlength="10" autocapitalize="characters" autocomplete="postal-code" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="G2 1AL"><span class="code" id="pc-typed" data-fly="at" aria-hidden="true"></span></div>
@@ -95,7 +95,7 @@
 </main>
 
 <script src="sessions-config.js?v=675b27f8"></script>
-<script src="venues.js?v=8615d3a2"></script>
+<script src="venues.js?v=94b50830"></script>
 <script src="motion/stage.js?v=86b996d3"></script>
 <script src="motion/booking.js?v=0d401f88"></script>
 <script>
@@ -135,7 +135,7 @@
       setHTML($('ask-p'), `<span>We come to </span>${flyAt(at)}<span> and need about an hour in all.</span>`);
     }
     if (mine) {
-      $('bk-tag').textContent = mine.company + ' · free taster';
+      $('bk-tag').textContent = mine.company + ' · free\u00a0taster';
       setHTML($('bk-time'), flyTime(mine.day, mine.time));
       setHTML($('bk-day'), `<span>${niceDay(mine.day)}, ${esc(mine.address)}, </span>${flyAt(mine.at)}`);
       $('bk-extra').hidden = mine.spt;
