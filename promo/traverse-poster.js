@@ -12,10 +12,75 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   const minutes = document.getElementById('promo-minutes');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const IDLE_MS = 60_000;
+  // Eight 80-second climbs, one file each. Every opening starts with the next one, and they follow on from there.
+  // Each file starts with the logo upright and the climber hanging under it, which is also how it ends.
+  const CLIMBS = [1, 2, 3, 4].flatMap(route => [['spaces', 'Spaces', route], ['jim', 'JIM', route]]);
+  const CLIMB_S = 80, TURN_KEY = 'kd-promo-climb';
+  let climb = 0;
+  // The logo in the picture is the venue's, so KnuckleDown signs the poster itself.
+  const mark = Object.assign(new Image(), { id: 'promo-mark', src: 'promo/kd-lockup.svg', alt: 'KnuckleDown' });
+  document.getElementById('promo-footer').prepend(mark);
+  try { climb = (Number.parseInt(localStorage.getItem(TURN_KEY), 10) || 0) % CLIMBS.length; } catch (_) {}
   let lastInput = performance.now(), available = false, openedFor = null;
   let paused = false, pageAway = false;
 
   function activity() { lastInput = performance.now(); }
+
+  const after = (index, by = 1) => (index + by) % CLIMBS.length;
+  const clock = clip => { const svg = clip?.contentDocument?.documentElement; return svg?.localName === 'svg' ? svg : null; };
+  const showing = () => art.querySelector('#promo-climber');
+  const waiting = () => art.querySelector('.promo-next');
+
+  function announce(index) {
+    climb = index;
+    art.setAttribute('aria-label', `${CLIMBS[index][1]} logo turning, with a climber on it`);
+    try { localStorage.setItem(TURN_KEY, after(index)); } catch (_) {}
+  }
+
+  // The next climb loads out of sight, stopped at its first pose. One that fails is passed over.
+  function load(index, tries = 1) {
+    const [slug, , route] = CLIMBS[index], clip = document.createElement('object');
+    clip.type = 'image/svg+xml';
+    clip.data = `promo/climb-${slug}-${route}.svg`;
+    clip.tabIndex = -1;
+    clip.dataset.climb = index;
+    clip.setAttribute('aria-hidden', 'true');
+    clip.addEventListener('load', () => { if (clip.isConnected) clip === showing() ? syncClock() : clock(clip)?.pauseAnimations(); });
+    clip.addEventListener('error', () => {
+      if (!clip.isConnected) return;
+      const current = clip === showing();
+      if (tries >= CLIMBS.length) return;
+      const next = load(after(index), tries + 1);
+      if (current) { next.id = 'promo-climber'; announce(after(index)); } else next.className = 'promo-next';
+      clip.replaceWith(next);
+    });
+    return clip;
+  }
+
+  // An SVG document exposes its SMIL clock. Pause and Play keep the exact pose.
+  function syncClock() {
+    const svg = clock(showing());
+    if (!svg) return;
+    paused ? svg.pauseAnimations() : svg.unpauseAnimations();
+    if (!waiting()) {
+      const next = load(after(climb));
+      next.className = 'promo-next';
+      art.append(next);
+    }
+  }
+
+  // At the end of a climb the next one takes over. If it has not loaded yet, this one goes round again.
+  function followOn() {
+    const old = showing(), next = waiting(), svg = clock(next);
+    if (paused || !svg || !(clock(old)?.getCurrentTime() >= CLIMB_S)) return;
+    svg.setCurrentTime(0);
+    old.remove();
+    next.id = 'promo-climber';
+    next.className = '';
+    announce(+next.dataset.climb);
+    syncClock();
+  }
+  setInterval(() => { if (panel.open && !reducedMotion.matches) followOn(); }, 100);
 
   function paintMotion() {
     motion.hidden = reducedMotion.matches;
@@ -23,26 +88,17 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
       if (art.firstElementChild?.id === 'promo-still') return;
       const still = new Image();
       still.id = 'promo-still';
-      still.src = 'promo/climber-traverse-still.svg';
+      still.src = `promo/climb-${CLIMBS[climb][0]}-still.svg`;
       still.alt = '';
       art.replaceChildren(still);
+      announce(climb);
       return;
     }
-    // An SVG document exposes its SMIL clock. Pause and Play keep the exact pose.
-    let clip = art.querySelector('object');
-    function syncClock() {
-      const svg = clip.contentDocument?.documentElement;
-      if (svg?.localName === 'svg') paused ? svg.pauseAnimations() : svg.unpauseAnimations();
-    }
-    if (!clip) {
-      clip = document.createElement('object');
+    if (!showing()) {
+      const clip = load(climb);
       clip.id = 'promo-climber';
-      clip.type = 'image/svg+xml';
-      clip.data = 'promo/climber-traverse.svg';
-      clip.tabIndex = -1;
-      clip.setAttribute('aria-hidden', 'true');
-      clip.addEventListener('load', syncClock);
       art.replaceChildren(clip);
+      announce(climb);
     }
     syncClock();
     motion.textContent = paused ? 'Play animation' : 'Pause animation';
@@ -58,6 +114,7 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
     if (!panel.open) return;
     panel.close();
     art.replaceChildren();
+    climb = after(climb);
     activity();
     if (!show.hidden) show.focus({ preventScroll: true });
   }
