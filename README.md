@@ -98,6 +98,9 @@ How it stays live:
   visit leaves the calendar, and so does any visit after two years. The script carries a key that can only read the coming
   visits. The database keeps that key's fingerprint, not the key, and a new script ends the old one's access.
 - With no session set for today the board offers "Start today's session" (venue, from, until).
+- **The version** is the date and time a release went online. It stands under that first screen and at the
+  foot of Set-up. An app that comes back from the background looks for a newer one and loads it, unless
+  someone is in the chair, a change is not saved yet, or a screen is open on top of the board.
 - Changes made on the iPad show at once and are queued if the connection drops, then sent when
   it returns. The footer says Live, Saving, or when it last updated.
 
@@ -165,6 +168,6 @@ for a moment.
   the same person or time. `data-parts` marks a place whose parts come in one by one.
 - All lengths and curves are at the top of `motion/screens.css`: 150 ms, 250 ms, and 420 ms for a
   whole panel. The device's Reduce Motion setting turns every move off.
-- Checks: `python3 tests/screen_motion.py` for the iPad, `python3 tests/booking_page.py` for the venue
+- Checks: `python3 tests/screen_motion.py` and `python3 tests/first_screen.py` for the iPad, `python3 tests/booking_page.py` for the venue
   page and the email offer, `python3 tests/taster_page.py` for the taster page, and `python3 tests/taster_mail.py` for the
   script in Kenn's Google account (Python Playwright, sample data only).
