@@ -38,10 +38,13 @@
     gap: 14px; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
   }
   input, select, textarea { font: inherit; -webkit-user-select: text; user-select: text; color: var(--ink); background: var(--bg);
-    border: 1px solid #4A443F; border-radius: 10px; padding: 12px 14px; width: 100%; font-size: 17px; }
+    border: 1px solid #4A443F; border-radius: 10px; padding: 12px 14px; width: 100%; font-size: 17px; color-scheme: dark; }
   /* An iPad or iPhone gives a date or time field a look and a width of its own, wider than the box it sits in. */
   input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 48px; }
   input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+  /* A menu's own arrow is almost black on an iPad, and close to the edge elsewhere. */
+  select { -webkit-appearance: none; appearance: none; min-height: 48px; padding-right: 32px; text-overflow: ellipsis;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23F2EEEA' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7.5l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 14px; }
   input:focus, select:focus, textarea:focus, button:focus-visible { outline: 3px solid var(--now); outline-offset: 1px; }
   header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .title { font-weight: 700; font-size: clamp(14px, 2.2vw, 20px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
