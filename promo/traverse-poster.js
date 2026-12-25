@@ -1,6 +1,8 @@
-// Sessions owns eligibility. The dialog only receives a board key and the configured treatment duration.
+// Sessions owns eligibility. The dialog only receives a board key, the configured treatment duration
+// and, when this iPad holds a welcome title for the venue, the words for three welcome screens.
 /**
- * @param {{getPoster: () => {key: string, auto?: boolean, logo?: string, minutes?: number | null} | null,
+ * @param {{getPoster: () => {key: string, auto?: boolean, logo?: string, minutes?: number | null,
+ *   welcome?: {title: string, venue: string, hours: string, where: string} | null} | null,
  *   requireRefresh: () => void}} options
  */
 window.initIdlePromo = function ({ getPoster, requireRefresh }) {
@@ -10,8 +12,11 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   const motion = document.getElementById('promo-motion');
   const art = document.getElementById('promo-art');
   const minutes = document.getElementById('promo-minutes');
+  const welcome = document.getElementById('promo-welcome');
+  const screens = [...welcome.querySelectorAll('[data-screen]')];
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const IDLE_MS = 60_000;
+  const SCREEN_MS = 12_000;
   // 80-second clips, one file each. A venue shows only its own logo, and anywhere else shows KnuckleDown's.
   // Every opening starts with the next clip, and they follow on from there. Each file ends on the pose it starts with.
   const routes = (slug, label) => [1, 2, 3, 4].map(n => ({ file: `climb-${slug}-${n}.svg`, still: `climb-${slug}-still.svg`, label }));
@@ -30,6 +35,8 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   try { turn = Math.max(0, Number.parseInt(localStorage.getItem(TURN_KEY), 10) || 0); } catch (_) {}
   let lastInput = performance.now(), available = false, openedFor = null;
   let paused = false, pageAway = false;
+  // 0 is the poster. 1 to 3 are the welcome screens, shown only when the board passes a welcome.
+  let screen = 0, turning = 0, welcomeWords = '';
 
   function activity() { lastInput = performance.now(); }
 
@@ -67,10 +74,11 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   }
 
   // An SVG document exposes its SMIL clock. Pause and Play keep the exact pose.
+  // The climb also waits while a welcome screen covers it, and carries on when the poster is back.
   function syncClock() {
     const svg = clock(showing());
     if (!svg) return;
-    paused ? svg.pauseAnimations() : svg.unpauseAnimations();
+    paused || screen ? svg.pauseAnimations() : svg.unpauseAnimations();
     if (!waiting() && clips.length > 1) {
       const next = load(after(climb));
       next.className = 'promo-next';
@@ -81,7 +89,7 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   // At the end of a climb the next one takes over. If it has not loaded yet, this one goes round again.
   function followOn() {
     const old = showing(), next = waiting(), svg = clock(next);
-    if (paused || !svg || !(clock(old)?.getCurrentTime() >= CLIMB_S)) return;
+    if (paused || screen || !svg || !(clock(old)?.getCurrentTime() >= CLIMB_S)) return;
     svg.setCurrentTime(0);
     old.remove();
     next.id = 'promo-climber';
@@ -113,6 +121,39 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
     motion.textContent = paused ? 'Play animation' : 'Pause animation';
   }
 
+  function paintScreen() {
+    if (screen) panel.dataset.screen = String(screen); else delete panel.dataset.screen;
+    welcome.hidden = !screen;
+    for (const el of screens) el.hidden = el.dataset.screen !== String(screen);
+    syncClock();
+  }
+
+  function paintTurn() {
+    clearInterval(turning);
+    turning = 0;
+    // With reduced motion the first welcome screen stays put: there is no button to stop a change.
+    if (!panel.open || !welcomeWords || paused || reducedMotion.matches) return;
+    turning = setInterval(() => { screen = (screen + 1) % (screens.length + 1); paintScreen(); }, SCREEN_MS);
+  }
+
+  function paintWelcome(view) {
+    const w = view.welcome || null;
+    const length = view.minutes ? `${view.minutes} ${view.minutes === 1 ? 'minute' : 'minutes'}` : '';
+    const words = w ? JSON.stringify([w, length]) : '';
+    if (words === welcomeWords) return;
+    welcomeWords = words;
+    if (w) {
+      document.getElementById('promo-w-venue').textContent = w.venue;
+      document.getElementById('promo-w-title').textContent = w.title;
+      document.getElementById('promo-w-when').textContent = `Today, ${w.hours}${w.where ? '. ' + w.where : ''}`;
+      document.getElementById('promo-w-length').textContent = length ? `${length} in the chair` : 'Time in the chair';
+      document.getElementById('promo-w-sit').textContent = length ? `For your ${length} in the chair.` : 'For your time in the chair.';
+    }
+    screen = w ? 1 : 0;
+    paintScreen();
+    paintTurn();
+  }
+
   function poster() {
     if (document.hidden || pageAway || !navigator.onLine
         || document.querySelector('.layer.show, dialog[open]:not(#promo)')) return null;
@@ -123,6 +164,10 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
     if (!panel.open) return;
     panel.close();
     art.replaceChildren();
+    welcomeWords = '';
+    screen = 0;
+    paintScreen();
+    paintTurn();
     activity();
     if (!show.hidden) show.focus({ preventScroll: true });
   }
@@ -141,13 +186,14 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
       const duration = view.minutes ? `${view.minutes} ${view.minutes === 1 ? 'minute' : 'minutes'}` : '';
       if (minutes.textContent !== duration) minutes.textContent = duration;
       minutes.hidden = !duration;
-      if (panel.open) return;
+      if (panel.open) { paintWelcome(view); return; }
       openedFor = view.key;
       clips = SETS[view.logo] || SETS.knuckledown;
       climb = turn % clips.length;
       mark.hidden = clips === SETS.knuckledown;
       paintMotion();
       panel.showModal();
+      paintWelcome(view);
     }
   }
 
@@ -170,8 +216,13 @@ window.initIdlePromo = function ({ getPoster, requireRefresh }) {
   panel.addEventListener('click', event => {
     if (!event.target.closest('button')) close();
   });
-  motion.addEventListener('click', () => { paused = !paused; paintMotion(); });
-  reducedMotion.addEventListener('change', () => { if (panel.open) paintMotion(); });
+  motion.addEventListener('click', () => { paused = !paused; paintMotion(); paintTurn(); });
+  reducedMotion.addEventListener('change', () => {
+    if (!panel.open) return;
+    paintMotion();
+    if (reducedMotion.matches && welcomeWords) { screen = 1; paintScreen(); }
+    paintTurn();
+  });
 
   for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'click']) {
     document.addEventListener(type, event => { if (event.isTrusted) activity(); }, { capture: true, passive: true });

@@ -85,6 +85,27 @@ class ConfirmedBoard(suite.PromoBrowser):
         expect(self.page.locator("#session .over")).to_be_visible()
         expect(self.show).not_to_be_visible()
 
+    def test_welcome_shows_only_for_the_venue_this_ipad_has_a_title_for(self):
+        self.open_board("localStorage.setItem('kd-sess-welcome:one', JSON.stringify('Wellness day reset'));"
+                        "fixture.venues[0].where_text = 'Break room';")
+        self.show.click()
+        expect(self.poster).to_be_visible()
+        expect(self.poster).to_have_attribute("data-screen", "1")
+        expect(self.poster.get_by_text("Welcome, Fictional North")).to_be_visible()
+        expect(self.poster.get_by_text("Today, 13:00 to 15:00. Break room", exact=True)).to_be_visible()
+        self.assertNotIn("private", self.poster.inner_html())
+        self.page.evaluate("fixture.venues[0].name = 'Fictional North East'")
+        self.page.clock.run_for(6_000)
+        expect(self.poster.get_by_text("Welcome, Fictional North East")).to_be_visible()
+        expect(self.poster).to_have_attribute("data-screen", "1")
+        self.page.evaluate("fixture.days.shift()")
+        self.page.clock.run_for(6_000)
+        expect(self.poster).not_to_be_visible()
+        self.show.click()
+        self.assert_generic_offer()
+        self.assertIsNone(self.poster.get_attribute("data-screen"))
+        expect(self.poster.locator("#promo-welcome")).not_to_be_visible()
+
     def test_no_day_generic_and_editing_protected(self):
         self.open_board("fixture.days = [];")
         expect(self.page.locator("#noday")).to_be_visible()
