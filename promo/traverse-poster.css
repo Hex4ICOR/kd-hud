@@ -128,6 +128,8 @@
    Screen 1 is terracotta, screen 2 the dark canvas, screen 3 the light one (GL-003 §2b). */
 #promo[data-screen] > #promo-copy, #promo[data-screen] > #promo-art { visibility: hidden; }
 #promo[data-screen="2"] { background: #141210; color: #F5F3F0; }
+/* The mark is drawn in the dark ink, so it is turned light on the dark screen. */
+#promo[data-screen="2"] #promo-mark { filter: invert(1); }
 #promo[data-screen="3"] { background: #F5F3F0; }
 #promo[data-screen] #promo-controls button:focus-visible { outline-color: currentColor; }
 #promo-welcome {

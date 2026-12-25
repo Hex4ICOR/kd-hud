@@ -175,6 +175,8 @@ class IdlePromo(PromoBrowser):
         expect(panel).to_have_attribute("data-screen", "2")
         expect(panel.get_by_text("15 minutes in the chair", exact=True)).to_be_visible()
         expect(panel.get_by_text("Wellness day reset", exact=True)).not_to_be_visible()
+        # The KnuckleDown mark is drawn dark, so the dark screen turns it light to keep it readable.
+        self.assertEqual(panel.locator("#promo-mark").evaluate("el => getComputedStyle(el).filter"), "invert(1)")
         seen.append(panel.inner_text())
         self.page.clock.run_for(12_000)
         expect(panel).to_have_attribute("data-screen", "3")
