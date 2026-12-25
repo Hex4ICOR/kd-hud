@@ -228,8 +228,8 @@ VISIT = {"id": "visit", "day": "2026-12-14", "start_time": "11:00:00", "travel_m
 # The iPad's database with the taster tables in it: it keeps what it is sent.
 TABLES = booking.states.FIXTURE + """
 (() => {
-  fixture.tasters = [%s]; fixture.closed = [{ day: '2026-12-25' }]; fixture.wrote = []; fixture.script = null;
-  const make = supabase.createClient, rows = { taster_off: () => fixture.closed, taster_visits: () => fixture.tasters.filter(v => v.status === 'booked'), taster_script: () => fixture.script };
+  fixture.tasters = [%s]; fixture.closed = [{ day: '2026-12-25' }]; fixture.wrote = []; fixture.script = null; fixture.busy = [];
+  const make = supabase.createClient, rows = { taster_off: () => fixture.closed, taster_visits: () => fixture.tasters.filter(v => v.status === 'booked'), taster_script: () => fixture.script, taster_busy: () => fixture.busy };
   supabase.createClient = () => { const old = make(), { from } = old; old.from = table => { if (!table.startsWith('taster_') || fixture.missing) return from(table);
     let row = null; const q = { then(done) { done({ data: structuredClone(rows[table]()), error: null }); } };
     for (const step of ['select', 'gte', 'order', 'limit', 'single', 'maybeSingle', 'delete']) q[step] = () => q;
@@ -306,6 +306,16 @@ class TastersInSetUp(motion.Moves):
         again.click()
         expect(box).to_contain_text("made, not started yet")
         self.assertEqual(self.page.evaluate("fixture.wrote"), [["taster_script_key"]])
+
+    def test_set_up_shows_what_the_calendar_keeps_clear(self):
+        box = self.set_up().locator("#script")
+        expect(box).to_contain_text("leaves out the times your calendar shows as Busy")
+        expect(box).not_to_contain_text("so not offered")
+        self.page.evaluate('''() => { fixture.busy = ['2026-12-07 10:00:00/2026-12-07 14:00:00', '2026-12-11 10:00:00/2026-12-11 11:05:00', '2026-12-11 13:00:00/2026-12-11 14:00:00', '2026-12-14 10:00:00/2026-12-14 14:00:00']
+          .map(span => ({ away: '["' + span.replace('/', '","') + '")' })); }''')
+        self.press("#setup-close")
+        self.press("#b-setup")          # what is past stays away, as after a script that has stopped
+        expect(box).to_contain_text("Busy in your calendar, so not offered: Fri 11 Dec · 10:00–11:05 and 13:00–14:00 Mon 14 Dec · 10:00–14:00", use_inner_text=True)
 
     def test_a_visit_is_cancelled_only_on_the_second_press(self):
         box = self.set_up()
