@@ -124,6 +124,29 @@ class ConfirmedBoard(suite.PromoBrowser):
         self.poster.get_by_role("button", name="Back to board").click()
         expect(requested_start).to_have_value("13:35")
 
+    def test_each_venue_sees_only_its_own_logo(self):
+        art, seen = self.page.locator("#promo-climber"), []
+        self.page.on("request", lambda req: seen.append(req.url.rsplit("/", 1)[1]))
+        own = {"Spaces, West George Street": "climb-spaces-", "The Social Hub Glasgow": "climb-jim-",
+               "Clockwise Glasgow": "climber-traverse", "Shared workspaces": "climber-traverse"}
+        for name, start in own.items():
+            for day in ("2026-12-09", "2026-12-11"):  # today, then only the next session
+                with self.subTest(name=name, day=day):
+                    seen.clear()
+                    self.open_board(f"""fixture.venues[0].name = {name!r}; fixture.venues[1].name = 'TCA';
+                        fixture.days = [['one', '{day}'], ['two', '2026-12-15']].map(([venue_id, day]) =>
+                            ({{id: day, venue_id, day, start_time: '13:00', end_time: '15:00'}}));""")
+                    self.show.click()
+                    self.page.wait_for_function("document.querySelector('#promo-climber')?.contentDocument?.documentElement?.localName === 'svg'", polling=50)
+                    for _ in range(5):
+                        self.assertTrue(art.get_attribute("data").startswith("promo/" + start))
+                        if start != "climber-traverse":
+                            self.page.wait_for_function("document.querySelector('.promo-next')?.contentDocument?.documentElement?.localName === 'svg'", polling=50)
+                            art.evaluate("o => o.contentDocument.documentElement.setCurrentTime(80)")
+                            self.page.clock.run_for(200)
+                    self.assertTrue(all(f.startswith(start) for f in seen if f.startswith("climb")), seen)
+                    expect(self.page.locator("#promo-mark")).to_be_visible(visible=start != "climber-traverse")
+
     def test_fully_booked_and_ended_days_keep_the_generic_poster(self):
         self.open_board()
         self.show.click()

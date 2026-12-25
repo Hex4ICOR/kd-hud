@@ -38,7 +38,13 @@
     gap: 14px; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
   }
   input, select, textarea { font: inherit; -webkit-user-select: text; user-select: text; color: var(--ink); background: var(--bg);
-    border: 1px solid #4A443F; border-radius: 10px; padding: 12px 14px; width: 100%; font-size: 17px; }
+    border: 1px solid #4A443F; border-radius: 10px; padding: 12px 14px; width: 100%; font-size: 17px; color-scheme: dark; }
+  /* An iPad or iPhone gives a date or time field a look and a width of its own, wider than the box it sits in. */
+  input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; min-height: 48px; }
+  input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+  /* A menu's own arrow is almost black on an iPad, and close to the edge elsewhere. */
+  select { -webkit-appearance: none; appearance: none; min-height: 48px; padding-right: 32px; text-overflow: ellipsis;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23F2EEEA' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7.5l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 14px; }
   input:focus, select:focus, textarea:focus, button:focus-visible { outline: 3px solid var(--now); outline-offset: 1px; }
   header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .title { font-weight: 700; font-size: clamp(14px, 2.2vw, 20px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -165,6 +171,7 @@
   #login .box { width: min(420px, 100%); }
   .msg { color: var(--warn); font-weight: 700; min-height: 1.3em; font-size: 14px; }
   .demo-tag { color: var(--warn); font-weight: 800; }
+  .version { color: var(--muted); font-size: 13px; }
 </style>
 </head>
 <body>
@@ -195,6 +202,7 @@
     <button class="b-primary" id="nd-go">Start today's session</button>
     <div class="msg" id="nd-msg"></div>
   </div>
+  <p class="version" id="nd-version"></p>
 </section>
 
 <footer>
@@ -305,6 +313,9 @@
   const fmtParts = new Intl.DateTimeFormat('en-GB', { timeZone: KD.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   // "Now" is always Glasgow time, whatever the device thinks.
   function lon() { const p = {}; fmtParts.formatToParts(new Date()).forEach(x => p[x.type] = x.value); return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute, hm: `${p.hour}:${p.minute}` }; }
+  // GitHub Pages dates every release, so the version needs no number of its own.
+  const released = Date.parse(document.lastModified);
+  const VERSION = 'Version of ' + new Date(released).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: KD.tz });
   const niceDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
   // Screens change at once inside change(); motion/screens.js then plays the move, and may be missing.
   const change = window.KDMotion?.change || (fn => fn());
@@ -334,6 +345,7 @@
       delWeekly: id => q(sb.from('sess_weekly').delete().eq('id', id)),
       tasters: async () => ({ visits: await q(sb.from('taster_visits').select('*').eq('status', 'booked').gte('day', lon().day).order('day').order('start_time')),
         off: await q(sb.from('taster_off').select('day').gte('day', lon().day).order('day').limit(6)),
+        busy: await q(sb.from('taster_busy').select('away').order('away')),
         script: await q(sb.from('taster_script').select('made_at, used_at').maybeSingle()) }),
       updTaster: (id, p) => q(sb.from('taster_visits').update(p).eq('id', id).select().single()),
       closeDay: day => q(sb.from('taster_off').upsert({ day }, { ignoreDuplicates: true })),
@@ -394,7 +406,7 @@
       days.sort((a, b) => a.day.localeCompare(b.day));
     }
     const friday = plusDays(L.day, 3 + (12 - isoDow(plusDays(L.day, 3))) % 7);
-    const tasters = { script: null, off: [{ day: plusDays(friday, 10) }], visits: [
+    const tasters = { script: null, busy: [], off: [{ day: plusDays(friday, 10) }], visits: [
       { id: 't1', day: friday, start_time: '10:45:00', travel_min: 35, company: 'Fictional Ltd', address: '1 Sample Street', postcode: 'G41 1AA', name: 'Sam Sample', email: 'sam@example.com', phone: '0141 496 0000', outside: false, supplement_pence: null },
       { id: 't2', day: plusDays(friday, 3), start_time: '11:00:00', travel_min: 60, company: 'Made Up & Sons', address: '2nd floor, 9 Pretend Road', postcode: 'FK8 1AA', name: 'Ali Example', email: 'ali@example.com', phone: null, outside: true, supplement_pence: null }] };
     const ok = v => Promise.resolve(JSON.parse(JSON.stringify(v)));
@@ -730,17 +742,21 @@
   const welcomeKey = id => 'kd-sess-welcome:' + id;
   const welcomeTitle = v => PREVIEW_WELCOME || String(store.get(welcomeKey(v.id), '') || '').trim().slice(0, 60);
   $('noday').addEventListener('input', () => { noDayEdited = lon().day; });
+  // Whose logo the idle poster may show: a venue sees its own, never another venue's.
+  const promoLogo = v => DEMO ? 'all' : /\bspaces\b/i.test(v?.name) ? 'spaces' : /\bsocial hub\b|\bjim\b/i.test(v?.name) ? 'jim' : 'knuckledown';
   const promo = window.initIdlePromo?.({
     getPoster() {
       const d = day(), v = venue(), L = lon();
       if (!S.signedIn || S.today !== L.day || !S.lastOk || Date.now() - S.lastOk >= STALE_MS
           || S.err || promoConfirmed !== promoRefresh || saving || outbox.length || queue().now) return null;
-      if (!d && !S.dayId) return { key: 'no-day',
+      // On a day without a session the poster is for the next one.
+      const logo = promoLogo(v || venueOf(S.days.filter(x => x.day >= L.day).sort((a, b) => a.day < b.day ? -1 : 1)[0]));
+      if (!d && !S.dayId) return { key: 'no-day:' + logo, logo,
         auto: noDayEdited !== L.day && !$('noday').contains(document.activeElement) };
       if (!d || !v || d.day !== L.day) return null;
       const minutes = Number.isInteger(v.session_min) && v.session_min > 0 ? v.session_min : null;
       const title = welcomeTitle(v);
-      return { key: d.id + ':' + v.id, minutes, welcome: title ? { title, venue: v.name,
+      return { key: d.id + ':' + v.id, logo, minutes, welcome: title ? { title, venue: v.name,
         hours: `${T(d.start_time)} to ${T(d.end_time)}`, where: (v.where_text || '').trim() } : null };
     },
     requireRefresh() {
@@ -782,11 +798,16 @@
     return `mailto:${encodeURIComponent(v.email)}?subject=${encodeURIComponent('Your free KnuckleDown taster, ' + when)}&body=${encodeURIComponent(body)}`;
   }
   // taster-mail.gs, for Kenn's own Google account. A new one is shown with its key in it until Set-up is opened again.
-  function scriptBox(s) {
+  function scriptBox({ script: s, busy }) {
+    const days = {};                                                              // when Kenn's calendar is busy, day by day
+    for (const { away } of busy) { const [day, from, , to] = away.match(/[\d-]{10}|\d\d:\d\d(?=:)/g); if (day >= lon().day) (days[day] ??= []).push(`${from}–${to}`); }
+    const clear = Object.entries(days).map(([day, times]) => `<br>${niceDay(day)} · ${times.join(' and ')}`).join('');
     const at = s?.used_at && new Date(s.used_at), looked = at && at.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: KD.tz });
     const says = !s ? 'not set up yet' : !at ? 'made, not started yet' : Date.now() - at < 36e5 ? `working, last looked ${looked}` : `not working since ${looked}`;
     return `<div class="taster" id="script"><div class="line"><span>Email me each booking <small>${esc(says)}</small></span><button class="b-small" type="button" data-script="${s ? 'again' : 'first'}">${s ? 'Make a new script' : 'Make my script'}</button></div>
-      ${!S.script ? '<p>A small script in your own Google account emails you each new taster and puts the trip in your calendar.</p>' : `
+      ${!S.script ? `<p>A small script in your own Google account emails you each new taster and puts the trip in your calendar. The taster page then leaves out the times your calendar shows as Busy, and is never told what they are.</p>
+        <p>Your main calendar counts, and any other with conflicts or busy in its name. An all-day entry starts as Free, so set a day off to Busy.</p>
+        ${clear ? `<p>Busy in your calendar, so not offered:${clear}</p>` : ''}` : `
         <div class="line"><span>1. Copy the script <small>It holds the key to your list of visits, so keep it to yourself.</small></span><button class="b-small" type="button" data-copy>Copy the script</button></div>
         <textarea rows="4" readonly aria-label="The script">${esc(S.script)}</textarea>
         <p>2. Open <a href="https://script.new" target="_blank" rel="noopener">script.new</a> in the Google account that should get the emails. Paste the script over what is there, and save.</p>
@@ -800,7 +821,7 @@
         ${v.outside && v.supplement_pence == null ? '' : `<a class="venue-connect" href="${esc(tasterMail(v))}">Email them to confirm</a>`}</div>`).join('') || '<p class="k-sub">None booked yet.</p>'}
       ${t.off.map(x => `<div class="line"><span>${esc(niceDay(x.day))} <small>closed</small></span><button class="b-small" data-open="${esc(x.day)}">Open again</button></div>`).join('')}
       <form id="off-form" class="line"><label>Close a day to tasters<input name="day" type="date" min="${lon().day}" required></label><button class="b-small" type="submit">Close it</button></form>
-      <div class="line"><span class="link">${esc(tasterLink)}</span><button class="b-small" type="button" data-copy="${esc(tasterLink)}">Copy page link</button></div>${scriptBox(t.script)}</div>`;
+      <div class="line"><span class="link">${esc(tasterLink)}</span><button class="b-small" type="button" data-copy="${esc(tasterLink)}">Copy page link</button></div>${scriptBox(t)}</div>`;
   function renderSetup(msg, venueId) {
     const L = lon(), vopts = S.venues.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
     const openedVenue = S.venues.find(v => v.id === venueId);
@@ -844,7 +865,7 @@
         ${knownFormOrigin() ? `<p>Wellbeing forms go to ${esc(knownFormOrigin())}</p>` : '<label>Private Mac form address (for wellbeing forms)<input name="mac_form" type="url" placeholder="https://…ts.net/kd/screen"></label>'}
         <p class="msg" role="alert" data-venue-error hidden></p>
         <button class="b-ghost" type="submit">Add venue</button></form>
-      <div class="box"><div class="line"><span>Signed in <small id="who"></small></span><button class="b-small" id="b-out">Sign out</button></div></div>`;
+      <div class="box"><div class="line"><span>Signed in</span><button class="b-small" id="b-out">Sign out</button></div><p class="version">${VERSION}</p></div>`;
     $('b-out').onclick = async () => { await DB.signOut(); location.reload(); };
     if (openedVenue) {
       const summary = $('setup-body').querySelector('details[open] > summary');
@@ -962,16 +983,27 @@
     try { await DB.signIn($('li-email').value.trim(), $('li-pass').value); $('li-pass').value = ''; $('li-msg').textContent = ''; await checkSession(); await poll(true); openLinkedVenue(); }
     catch (err) { $('li-msg').textContent = /Invalid login/i.test(err.message || '') ? 'Wrong email or password.' : /Failed to fetch|NetworkError|Load failed/i.test(err.message || '') ? 'No connection. Check the Wi-Fi and try again.' : 'Could not sign in: ' + (err.message || 'check the connection'); }
     finally { $('li-go').disabled = false; } };
+  // An app on the Home Screen can stay open in the background for days. When it comes back and a newer version is online, it
+  // loads that one, unless someone is in the chair, a change is not saved yet, or something is open or typed.
+  async function freshen() {
+    try {
+      const online = Date.parse((await fetch('app.html', { method: 'HEAD', cache: 'no-cache' })).headers.get('last-modified'));
+      const busy = queue().now || saving || outbox.length || noDayEdited === lon().day || document.querySelector('.layer.show, dialog[open]:not(#promo)');
+      if (online > released && !busy) location.reload();
+    } catch (_) {}
+  }
   async function keepAwake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (_) {} }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       keepAwake();
+      freshen();
       if (!window.initIdlePromo) poll(true);
     }
   });
   if (!window.initIdlePromo) window.addEventListener('online', () => poll(true));
 
   (async () => {
+    $('nd-version').textContent = VERSION;
     keepAwake();
     if (cache.today === lon().day && cache.days) { S.venues = cache.venues; S.days = cache.days; S.dayId = cache.dayId; S.slots = cache.slots || []; outbox.forEach(o => applyLocal(o.id, o.patch)); }
     render();

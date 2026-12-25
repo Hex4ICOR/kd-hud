@@ -89,6 +89,7 @@
 }
 #promo-footer { align-items: center; color: inherit; }
 #promo-mark { display: block; width: clamp(76px, 11vmin, 120px); height: auto; }
+#promo-mark[hidden] { display: none; }
 #promo-details { flex: 1; }
 #promo-controls { display: flex; align-items: center; gap: var(--kd-space-sm); }
 #promo-controls button {
