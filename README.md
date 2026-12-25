@@ -57,7 +57,9 @@ and stays as the fallback.
 ### Idle promo
 
 Open `app.html?demo=1&promo=1` to preview the poster immediately with an empty
-demo chair. The poster shows the turning KnuckleDown logo with a climber. After returning to the
+demo chair. The poster shows a climber on a
+turning logo: eight climbs of 80 seconds, four on the Spaces logo and four on the JIM logo, taking turns. Each opening
+starts with the next one. The list is `CLIMBS` in `promo/traverse-poster.js`, one `promo/climb-<logo>-<route>.svg` each. After returning to the
 board, use **Show promo** or leave it idle for a minute. Tap the poster, choose
 **Back to board**, or press Escape to return. The animation has a pause button
 and defaults to the still when the device requests reduced motion.
