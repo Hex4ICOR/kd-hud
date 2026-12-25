@@ -2,7 +2,7 @@
 // It emails you once, and puts the trip in your calendar. Cancel a visit in Set-up on the iPad and it leaves the calendar.
 // The page never offers a time that your calendar shows as Busy. It is told from when until when, and never with what.
 //
-// To start: pick "start" beside Run, press Run, and allow what Google asks. To stop: pick "stop" and press Run.
+// To start: see that the box to the right of Debug says "start", press Run, and allow what Google asks. To stop: pick "stop" in that box, and press Run.
 
 // Set-up on the iPad fills these in. Keep the last one to yourself: it opens the list of visits.
 const ADDRESS = '{{address}}';
